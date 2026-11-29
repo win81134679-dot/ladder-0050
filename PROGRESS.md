@@ -40,7 +40,7 @@
 - 公開前外洩審查：腳本裡寫死的 .env 路徑移到 `tools\env_files.local.txt`（不進 git）、`check_dist.py` 執行時才算本機字串；掃描剩下的 email 都是測試假值與 Inno Setup 翻譯檔作者。
 - 公開 repo https://github.com/win81134679-dot/ladder-0050 （commit 身分用 GitHub noreply），發佈 v0.1.0。
 
-## 2026-11-30 早上：今天進場、策略參考價、新 LOGO（還沒發版）
+## 2026-11-30 早上：今天進場、策略參考價、新 LOGO，發佈 0.2.0
 
 - 使用者「我現在才要入場資金應該是要設在今天 訊號從2008開始就從2008開始但初始資金是今天」「預設要用策略算的點位還是我記錄的持倉點位幫我想好」。定案寫在 `docs\畫面.md`〈訊號從 2008 起算，資金從今天起算〉：
   - 參考價預設＝策略的（2008 起回放，今天到價時取今天訊號之前那個；Android `SimResult.refEntering`、Rust 回放到昨天），帳戶只決定股數；「我的成交價」留成選項。
@@ -48,7 +48,7 @@
   - 兩平台同一份向量逐項一致：92.40 價位下投入 5 萬＝371 股、費 48、預備金 15,671.60；加碼 76.00 買 103 股、減碼 101.35 賣 74 股。
 - 新 LOGO（持股環 69%＋三階），原始檔 `tools\make_logo.py`，Android 啟動／通知圖示、Windows exe 圖示與側欄同一造型，取代 VPN快傳 的圖示。
 - CLI `next` 的「明天不用動作」已改成下個交易日說法。
-- 測試：Rust `cargo test --workspace` 全過；Android Debug 205／Release 153 個 0 失敗、assembleRelease 成功。手機上裝的還是 0.1.0。
+- 測試：Rust `cargo test --workspace` 全過；Android Debug 205／Release 153 個 0 失敗、assembleRelease 成功。已發佈 v0.2.0（versionCode 2，GitHub Release 四個附檔；舊 0.1.0 的 CLI 查得到新版、簽章驗過）。dist 改成每版一個資料夾，發版工具只留最新 3 版；本機 0.1.0 檔已清。手機上裝的還是 0.1.0。
 
 ## 接續交接
 

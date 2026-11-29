@@ -30,15 +30,23 @@
 - 獨立審查（Opus，25 張截圖）後定了 `docs\畫面.md`〈正本文字與一致性規則〉：收付（含費）欄、下個交易日、入金其餘扣費、類型鎖買賣、成交價空白、週末提示、績效不像訊號、設定說明統一、外環方向色、折行。
 - 發行工具：`desktop\crates\ladder-admin`、私鑰 `keys\update-signing.key`（不進版本庫）、公鑰內建兩平台（`a7cf1217…2369`）、`installer\ladder.iss`、`tools\build-installer.ps1`、`tools\publish-release.ps1`（預設 dry-run）、`tools\check_dist.py`（hash＋外洩檢查，結束碼 0＝過）。dry-run 產出的 dist 是**畫面修正之前**編的。
 
+## 2026-11-30 清晨：畫面定稿、改 Google 登入、真資料、公開發佈
+
+- 畫面照〈正本文字與一致性規則〉兩平台修完：下個交易日照日曆算（正本原寫「週一 12-01」是錯的，12-01 是週二）、還沒到價的卡片不寫日期、畫面用「收盤 76.00 以下／101.35 以上」、盤中拆兩行。
+- 使用者「如果改成全Google登入呢？」選「全改 Google，發佈前做好」：Email／密碼整個拿掉。主控台（Chrome 代操作）：Google 供應商開、Email/密碼停用、Firestore asia-east1＋每人只讀寫自己的規則、release SHA-1、桌面 OAuth 用戶端。用戶端 ID 與桌面密鑰在 `oauth.json`（不進 git）。做法在 `docs\同步與更新.md`〈Firebase 同步〉。
+  - Android：Credential Manager 拿 ID token → `accounts:signInWithIdp`；本機只存 refreshToken。
+  - Windows：瀏覽器＋127.0.0.1 回傳＋PKCE → access_token → signInWithIdp；refreshToken 用 DPAPI 存 `%APPDATA%\ladder-0050\firebase-session.bin`，GUI 與 CLI 共用。
+- FinLab 真資料（`tools\run_live.py cargo`）：0050 到 2026-11-27 收盤 92.40、三表各讀約 0.87 MB；模擬 68.7%、加碼 76.00／減碼 101.35、年化 +10.8%／回撤 −32.1%，跟 TradingView 一字不差。
+- 公開前外洩審查：腳本裡寫死的 .env 路徑移到 `tools\env_files.local.txt`（不進 git）、`check_dist.py` 執行時才算本機字串；掃描剩下的 email 都是測試假值與 Inno Setup 翻譯檔作者。
+- 公開 repo https://github.com/win81134679-dot/ladder-0050 （commit 身分用 GitHub noreply），發佈 v0.1.0。
+
 ## 接續交接
 
 1. `cctodo attach "0050 加減碼 Android App"` 看板塊。
-2. **進行中（背景 worker）**：Android 與 Windows 各一個，照 `docs\畫面.md`〈正本文字與一致性規則〉修畫面並重拍截圖。回報後：自己重跑兩邊全套測試（Android `:app:testDebugUnitTest`、Rust `cargo test --workspace`）、Read 幾張關鍵截圖（home-due、account、history、settings）、確認每處折行。
-3. 畫面修完後：`tools\publish-release.ps1 -Version 0.1.0 -Notes release-notes\0.1.0.json`（dry-run）重產 dist → `tools\check_dist.py` 要過。
-4. 等使用者：
-   - 建公開 repo `win81134679-dot/ladder-0050`、推送、`-Publish` 發 v0.1.0（要使用者同意；推之前 `check_dist.py`＋掃原始碼有無本機路徑、金鑰）。
-   - FinLab token 跑 live（`tools\run_live.py gradle|cargo`），跟 TV 面板同日對數字。
-   - Firebase 主控台已開 Google 登入與 Firestore（2026-11-30）；Android 端已改成只用 Google 登入（Credential Manager），真機登入待使用者驗，再跟 Windows 版同帳號同步一次。
-   - 實機：手機裝 APK 驗通知、下載資料夾備份、SAF 匯出入、更新安裝；Windows 手動裝一次安裝檔（`docs\安裝程式.md`〈驗收〉）。
-5. 收尾：`closeout_check.py --mine <104 專案> --project <104 專案>`；git 還沒有任何 commit（commit 要使用者交代）。
-6. Windows 版不發系統通知（入金提醒、到價只在手機）。
+2. 等使用者實機試用（還沒有人在真機上跑過）：
+   - 手機：裝 `ladder-0050-0.1.0.apk`，用 Google 登入（驗 SHA-1 與 Web 用戶端對）、到價與尾盤通知、下載資料夾備份、匯出入。
+   - Windows：跑 `Ladder0050-Setup-0.1.0.exe`，用 Google 登入（開瀏覽器、127.0.0.1 回傳；注意 Bitdefender 有沒有擋）、立即同步，確認跟手機讀到同一份。
+   - 兩邊都要在 App 裡填 FinLab token（或從備份匯入）。
+3. 下一版要改版號時：兩平台版本號一起改 → `tools\publish-release.ps1 -Version x.y.z -Notes release-notes\x.y.z.json`（dry-run）→ `check_dist.py` 過 → 加 `-Publish`；推送與發佈先問使用者。
+4. 已知小事：CLI `next` 沒到價時印「明天不用動作」（畫面已改下個交易日）；Android `USER_NOT_FOUND` 也當 refresh 失效處理（Firebase 文件有列）；沒加 nonce。
+5. Windows 版不發系統通知（入金提醒、到價只在手機）。

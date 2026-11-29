@@ -121,8 +121,8 @@ private fun RulesGroup(model: AppModel) {
       "下一個加碼價、減碼價從哪個價算",
       RefMode.entries,
       r.refMode,
-      { if (it == RefMode.SIGNAL_CLOSE) "訊號那天的收盤" else "我的成交價" },
-      { if (it == RefMode.SIGNAL_CLOSE) "預設，跟 TradingView 版、研究一致" else "用你記的每筆成交價" },
+      { if (it == RefMode.SIGNAL_CLOSE) "策略的訊號收盤" else "我的成交價" },
+      { if (it == RefMode.SIGNAL_CLOSE) "預設；從起始日回放規則，最後一次訊號那天的收盤，跟 TradingView 版一致" else "從你的期初與每筆加碼、減碼成交價算" },
     ) { v -> set { it.copy(refMode = v) } }
     OutlinedButton(onClick = { model.store.resetRules() }, enabled = r != Rules()) { Text("恢復預設") }
   }
@@ -134,8 +134,8 @@ private fun SimGroup(model: AppModel) {
   var start by remember { mutableStateOf(s.startDate) }
   Group("模擬帳戶") {
     TextRow(
-      "從哪天開始模擬",
-      "預設 2008-01-01",
+      "訊號從哪天開始算",
+      "預設 2008-01-01；加碼價、減碼價是規則從這天一路算下來的，改了參考價會變",
       start,
       {
         start = it
@@ -144,8 +144,8 @@ private fun SimGroup(model: AppModel) {
       isError = parseDate(start) == null,
       keyboard = KeyboardType.Ascii,
     )
-    NumberRow("起始資金", null, s.capital, { v -> model.store.setSim(model.store.sim.value.copy(capital = v)) }, step = 10_000.0, min = 1_000.0, max = 1e10, suffix = "元")
-    NumberRow("一開始先買", "起始資金的幾 %", s.initialWeight, { v -> model.store.setSim(model.store.sim.value.copy(initialWeight = v)) }, step = 5.0, max = 100.0, scale = 100.0, suffix = "%")
+    NumberRow("投入資金", "預設 50,000；帳戶還沒填時，首頁照這個金額算今天進場；歷史頁的回測也從這個金額起算，年化、回撤跟金額無關", s.capital, { v -> model.store.setSim(model.store.sim.value.copy(capital = v)) }, step = 10_000.0, min = 1_000.0, max = 1e10, suffix = "元")
+    NumberRow("一開始先買", "投入資金的幾 %", s.initialWeight, { v -> model.store.setSim(model.store.sim.value.copy(initialWeight = v)) }, step = 5.0, max = 100.0, scale = 100.0, suffix = "%")
     NumberRow("模擬的每月入金", "0＝沒有；填了歷史模擬就每月入一筆", s.contribution.amount, { v -> model.store.setSim(model.store.sim.value.let { it.copy(contribution = it.contribution.copy(amount = v)) }) }, step = 1_000.0, max = 1e9, suffix = "元")
     if (s.contribution.amount > 0) {
       NumberRow("每月幾號", "非交易日順延", s.contribution.dayOfMonth.toDouble(), { v -> model.store.setSim(model.store.sim.value.let { it.copy(contribution = it.contribution.copy(dayOfMonth = v.toInt())) }) }, min = 1.0, max = 31.0)

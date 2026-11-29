@@ -80,12 +80,15 @@ class NextStepTest {
     assertNotNull(s.due)
   }
 
-  @Test fun unsetAccountFallsBackToSimulation() {
+  @Test fun unsetAccountBecomesTodayEntryAtStrategyWeight() {
     val bars = flat(100.0)
     val r = Engine.simulate(bars, LocalDate.parse("2024-01-01"), rules, sim)
     val s = Engine.nextStep(bars, rules, sim, Account())
+    val e = s.entry!!
     assertEquals(r.refPrice, s.refPrice, 1e-9)
-    assertEquals(r.shares * 100.0 + r.cash, s.equity, 1e-6)
+    assertEquals(sim.capital - e.fee, s.equity, 1e-6)
+    assertEquals(0.4994, e.targetWeight, 5e-5)
+    assertEquals(249L, e.shares)
     assertFalse(s.guard.active)
   }
 
@@ -96,5 +99,31 @@ class NextStepTest {
     assertEquals(-0.5, p.holdMaxDrawdown, 1e-12)
     assertEquals(2 / 365.25, p.years, 1e-12)
     assertEquals(0.0, p.holdCagr, 1e-12)
+  }
+
+  @Test fun entryOnDueDayTargetsWeightAfterTheFillAndUsesTodayAsReference() {
+    val bars = flat(89.0)
+    val s = Engine.nextStep(bars, rules, sim, Account())
+    val e = s.entry!!
+    val r = Engine.simulate(bars, LocalDate.parse("2024-01-01"), rules, sim)
+    val strategy = Engine.nextStep(bars, rules, sim, Account(r.shares, r.cash, 0.0, ""), r)
+    assertNotNull(strategy.due)
+    assertEquals(strategy.afterDue!!.weightNow, e.targetWeight, 1e-12)
+    assertEquals(89.0, s.refPrice, 1e-9)
+    assertEquals(80.10, s.addPrice, 1e-9)
+    assertNull(s.due)
+    assertNull(s.afterDue)
+  }
+
+  @Test fun myAccountDueDayStillShowsTheDueUnderStrategyReference() {
+    val s = Engine.nextStep(flat(89.0), rules, sim, Account(100.0, 10_000.0, 500.0, ""))
+    assertNotNull(s.due)
+    assertEquals(90.0, s.addPrice, 1e-9)
+  }
+
+  @Test fun myFillPriceModeUsesMyReferenceOnDueDay() {
+    val s = Engine.nextStep(flat(89.0), rules.copy(refMode = app.ladder.RefMode.MY_FILL_PRICE), sim, Account(100.0, 10_000.0, 500.0, ""))
+    assertNotNull(s.due)
+    assertEquals(450.0, s.addPrice, 1e-9)
   }
 }

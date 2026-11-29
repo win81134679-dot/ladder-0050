@@ -145,7 +145,32 @@ data class Fill(
 )
 
 /** 引擎從起點跑到最後一天的結果；[equity]／[weight] 每天一筆、跟 bars 對齊（從 start 起）。 */
-data class SimResult(val fills: List<Fill>, val equity: DoubleArray, val weight: DoubleArray, val shares: Double, val cash: Double, val refPrice: Double)
+data class SimResult(
+  val fills: List<Fill>,
+  val equity: DoubleArray,
+  val weight: DoubleArray,
+  val shares: Double,
+  val cash: Double,
+  val refPrice: Double,
+  /** 最後一天進場判斷之前的參考價；最後一天若有訊號，[refPrice] 已經是那天收盤，到價偵測要用這個。 */
+  val refEntering: Double = refPrice,
+)
+
+/**
+ * 帳戶沒填時首頁的「今天進場」試算：投入 [invest]，目標持股 [targetWeight]（策略今天的持股 %，到價那天用成交之後的），
+ * 以今天收盤 [price] 買 [shares] 股（含預估手續費 [fee] 不超過 invest × targetWeight 的最多整股數），
+ * 其餘 [cashLeft] 留預備金；[weight] 是買完實際的持股 %（因整股取捨略低於目標）。
+ */
+data class EntryPlan(
+  val invest: Double,
+  val price: Double,
+  val shares: Long,
+  val cost: Double,
+  val fee: Double,
+  val cashLeft: Double,
+  val weight: Double,
+  val targetWeight: Double,
+)
 
 /** 保護現況，給面板與通知用。 */
 data class GuardStatus(val active: Boolean, val sma200: Double?, val sma200Rising: Boolean?, val detail: String)
@@ -170,6 +195,8 @@ data class NextStep(
   val due: Fill?,
   /** 到價那天：照 [due] 成交後（以今天收盤估）的下一步，參考價換成今天收盤；畫面顯示「成交後的下次加碼／減碼」。 */
   val afterDue: NextStep? = null,
+  /** 帳戶沒填時才有：今天進場的試算；此時其餘欄位都是「進場之後」的帳戶算的，[due]／[afterDue] 一律 null。 */
+  val entry: EntryPlan? = null,
 )
 
 /** 年化、最大回撤、跟一直抱著比。 */

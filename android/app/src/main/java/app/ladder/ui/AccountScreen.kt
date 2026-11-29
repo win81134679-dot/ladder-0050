@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ladder.Bar
 import app.ladder.CashMove
 import app.ladder.Position
+import app.ladder.RefMode
 import app.ladder.Trade
 import app.ladder.engine.Ledger
 import app.ladder.engine.LedgerException
@@ -182,7 +183,7 @@ fun AccountScreen(model: AppModel, draft: TradeDraft?, onDraftConsumed: () -> Un
         sheet = null
       },
     )
-    AccountSheet.Opening -> OpeningSheet(opening, onDismiss = { sheet = null }, onSave = {
+    AccountSheet.Opening -> OpeningSheet(opening, showRef = rules.refMode == RefMode.MY_FILL_PRICE, onDismiss = { sheet = null }, onSave = {
       model.store.setOpening(it)
       sheet = null
     })

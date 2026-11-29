@@ -7,14 +7,17 @@ import app.ladder.ContribPolicy
 import app.ladder.Fill
 import app.ladder.Guard
 import app.ladder.GuardStatus
+import app.ladder.EntryPlan
 import app.ladder.NextStep
 import app.ladder.Performance
+import app.ladder.RefMode
 import app.ladder.Rules
 import app.ladder.SimResult
 import app.ladder.SimSetup
 import app.ladder.SizeMode
 import java.time.LocalDate
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.round
@@ -93,6 +96,7 @@ object Engine {
     var sh = 0.0
     var pend = 0.0
     var ref = 0.0
+    var refEntering = 0.0
     var gact = false
     var hasPend = false
     var pendIdx = -1
@@ -151,6 +155,7 @@ object Engine {
       val on = gnow && !gact && derisk
       val off = !gnow && gact && derisk
       gact = gnow
+      if (t == n - 1) refEntering = ref
       val dn = !gnow && c[t] <= ref * (1 - rules.dropPct)
       val up = !dn && c[t] >= ref * (1 + rules.risePct)
       var action: Action? = null
@@ -223,35 +228,60 @@ object Engine {
       equity[t - s] = eq
       weights[t - s] = if (eq > 0) sh * c[t] / eq else 0.0
     }
-    return SimResult(fills, equity, weights, sh, cash, ref)
+    return SimResult(fills, equity, weights, sh, cash, ref, refEntering)
   }
 
   /**
    * 首頁要的下一步。價位全部換成今天的真實價（[Bar.scaleTo]）。
-   * 帳戶沒填就用模擬帳戶（[simResult] 沒給就現跑）；填了就用真實的股數、預備金、上次成交價。
-   * 保護的「剛觸發／剛結束」用前一天的狀態判斷，因為真實帳戶沒有模擬的 gact 可看。
+   * 時機看策略、金額看帳戶（docs/畫面.md〈訊號從 2008 起算，資金從今天起算〉）：
+   * - 帳戶有填：股數、預備金用真實的；參考價在 [RefMode.SIGNAL_CLOSE] 用策略的（[SimResult.refEntering]），[RefMode.MY_FILL_PRICE] 用帳戶的。
+   * - 帳戶沒填：照 [SimSetup.capital] 試算今天進場（[EntryPlan]），加碼／減碼卡用進場之後的帳戶算。
+   * [simResult] 沒給就現跑。保護的「剛觸發／剛結束」用前一天的狀態判斷，因為真實帳戶沒有模擬的 gact 可看。
    */
   fun nextStep(bars: List<Bar>, rules: Rules, sim: SimSetup, account: Account, simResult: SimResult? = null): NextStep {
     val m = Indicators.market(bars)
+    val lastBar = bars.last()
+    val k = lastBar.scaleTo(lastBar)
+    val closeReal = lastBar.rawClose
+    val needSim = !account.isSet || rules.refMode == RefMode.SIGNAL_CLOSE
+    val r = if (needSim) simResult ?: simulate(bars, LocalDate.parse(sim.startDate), rules, sim) else null
+
+    if (account.isSet) {
+      val ref = when {
+        rules.refMode == RefMode.SIGNAL_CLOSE -> r!!.refEntering * k
+        account.refPrice > 0 -> account.refPrice
+        else -> closeReal
+      }
+      return step(bars, m, rules, sim, account.shares, account.cash, ref)
+    }
+
+    val strategy = step(bars, m, rules, sim, r!!.shares / k, r.cash, r.refEntering * k)
+    val target = strategy.afterDue?.weightNow ?: strategy.weightNow
+    val plan = entryPlan(sim.capital, target, closeReal, rules)
+    val ref = if (strategy.due != null) closeReal else r.refEntering * k
+    return step(bars, m, rules, sim, plan.shares.toDouble(), plan.cashLeft, ref).copy(due = null, afterDue = null, entry = plan)
+  }
+
+  /** 在 [invest] × [targetWeight] 之內、含預估手續費（跟記成交表單同一套 [Ledger.estFee]）買得起的最多整股數，以 [price] 估。 */
+  fun entryPlan(invest: Double, targetWeight: Double, price: Double, rules: Rules): EntryPlan {
+    val budget = invest * targetWeight
+    fun fits(n: Long): Boolean = n == 0L || n * price + Ledger.estFee(n * price, rules) <= budget
+    var n = maxOf(0L, floor(budget / (price * (1 + rules.feeBuy * rules.feeDiscount))).toLong())
+    while (n > 0 && !fits(n)) n--
+    while (fits(n + 1)) n++
+    val cost = n * price
+    val fee = if (n > 0) Ledger.estFee(cost, rules) else 0.0
+    val cashLeft = invest - cost - fee
+    val held = cost + cashLeft
+    return EntryPlan(invest, price, n, cost, fee, cashLeft, if (held > 0) cost / held else 0.0, targetWeight)
+  }
+
+  private fun step(bars: List<Bar>, m: Market, rules: Rules, sim: SimSetup, sh: Double, cash: Double, ref: Double): NextStep {
     val last = bars.lastIndex
     val lastBar = bars[last]
     val k = lastBar.scaleTo(lastBar)
     val closeReal = lastBar.rawClose
     val s0 = m.dates.indexOfFirst { !it.isBefore(LocalDate.parse(sim.startDate)) }.coerceAtLeast(0)
-
-    val sh: Double
-    val cash: Double
-    val ref: Double
-    if (account.isSet) {
-      sh = account.shares
-      cash = account.cash
-      ref = if (account.refPrice > 0) account.refPrice else closeReal
-    } else {
-      val r = simResult ?: simulate(bars, LocalDate.parse(sim.startDate), rules, sim)
-      sh = r.shares / k
-      cash = r.cash
-      ref = r.refPrice * k
-    }
 
     val e = sh * closeReal + cash
     val weightNow = if (e > 0) sh * closeReal / e else 0.0
@@ -324,7 +354,7 @@ object Engine {
       weightAfterCut = weight(afterCut.shares, afterCut.cash, cutPrice),
       guard = guardStatus(m, rules.guard, gnow, k),
       due = due,
-      afterDue = after?.let { nextStep(bars, rules, sim, it).copy(due = null, afterDue = null) },
+      afterDue = after?.let { step(bars, m, rules, sim, it.shares, it.cash, closeReal).copy(due = null, afterDue = null) },
     )
   }
 

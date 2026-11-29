@@ -398,7 +398,8 @@ fun DepositSheet(
 }
 
 @Composable
-fun OpeningSheet(opening: Opening, onDismiss: () -> Unit, onSave: (Opening) -> Unit) {
+/** [showRef]＝只有「參考價用：我的成交價」才需要期初的參考價；其他模式隱藏，儲存時保留原值。 */
+fun OpeningSheet(opening: Opening, showRef: Boolean, onDismiss: () -> Unit, onSave: (Opening) -> Unit) {
   var date by remember { mutableStateOf(opening.date) }
   var shares by remember { mutableStateOf(numText(opening.shares.takeIf { it > 0 }, 4)) }
   var avg by remember { mutableStateOf(numText(opening.avgCost.takeIf { it > 0 }, 4)) }
@@ -406,7 +407,7 @@ fun OpeningSheet(opening: Opening, onDismiss: () -> Unit, onSave: (Opening) -> U
   var ref by remember { mutableStateOf(numText(opening.refPrice.takeIf { it > 0 }, 2)) }
   val dateOk = date.isBlank() || parseDate(date) != null
   fun num(s: String): Double? = if (s.isBlank()) 0.0 else s.toDoubleOrNull()?.takeIf { it >= 0 }
-  val ok = dateOk && num(shares) != null && num(avg) != null && num(cash) != null && num(ref) != null
+  val ok = dateOk && num(shares) != null && num(avg) != null && num(cash) != null && (!showRef || num(ref) != null)
   Sheet("期初持倉", onDismiss) {
     Note("開始用 App 那天的持倉。之前的成交不用一筆筆補，填總股數、平均成本、預備金就好。")
     Field("日期", date, { date = it }, Modifier.fillMaxWidth(), KeyboardType.Ascii, error = !dateOk, placeholder = "2026-11-01")
@@ -416,10 +417,14 @@ fun OpeningSheet(opening: Opening, onDismiss: () -> Unit, onSave: (Opening) -> U
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Field("預備金（元）", cash, { cash = it }, Modifier.weight(1f), error = num(cash) == null)
-      Field("參考價", ref, { ref = it }, Modifier.weight(1f), error = num(ref) == null, placeholder = "空白＝那天收盤")
+      if (showRef) {
+        Field("參考價", ref, { ref = it }, Modifier.weight(1f), error = num(ref) == null, placeholder = "空白＝那天收盤")
+      } else {
+        Spacer(Modifier.weight(1f))
+      }
     }
     SheetButtons("儲存", enabled = ok, onCancel = onDismiss, onSave = {
-      onSave(Opening(date.trim(), num(shares)!!, num(avg)!!, num(cash)!!, num(ref)!!))
+      onSave(Opening(date.trim(), num(shares)!!, num(avg)!!, num(cash)!!, if (showRef) num(ref)!! else opening.refPrice))
     }, extra = {
       TextButton(onClick = { onSave(Opening()) }) { Text("清除期初") }
     })

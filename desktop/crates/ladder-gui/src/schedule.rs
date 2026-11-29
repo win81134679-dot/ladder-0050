@@ -22,11 +22,7 @@ pub fn weekday(d: NaiveDate) -> bool {
 
 /// 嚴格晚於 `d` 的下一個平日。國定假日 App 不知道，只跳週末。
 pub fn next_trading_day(d: NaiveDate) -> NaiveDate {
-    let mut n = d + Duration::days(1);
-    while !weekday(n) {
-        n += Duration::days(1);
-    }
-    n
+    ladder_core::engine::next_trading_day(d)
 }
 
 /// 今天抓過幾次 FinLab、最後一次什麼時候（落地在 gui-state.json，重開程式也算數）。

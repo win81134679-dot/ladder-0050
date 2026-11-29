@@ -1,31 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 由 tools/make_logo.py 產生，不要手改。 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-  android:width="108dp"
-  android:height="108dp"
-  android:viewportWidth="108"
-  android:viewportHeight="108">
-  <group
-    android:pivotX="54"
-    android:pivotY="54"
-    android:scaleX="0.62"
-    android:scaleY="0.62">
-    <path
-      android:strokeColor="#FFFFFFFF"
-      android:strokeWidth="6.5"
-      android:pathData="M21,69 A10,10 0 1,0 41,69 A10,10 0 1,0 21,69" />
-    <path
-      android:fillColor="#FFFFFFFF"
-      android:pathData="M67,69 A10,10 0 1,0 87,69 A10,10 0 1,0 67,69 Z" />
-    <path
-      android:strokeColor="#FFFFFFFF"
-      android:strokeWidth="6.5"
-      android:strokeLineCap="round"
-      android:pathData="M31.725,43.65 A25,25 0 0,1 74.967,41.385" />
-    <path
-      android:strokeColor="#FFFFFFFF"
-      android:strokeWidth="6.5"
-      android:strokeLineCap="round"
-      android:strokeLineJoin="round"
-      android:pathData="M76.186,31.46 L74.967,41.385 L65.404,38.461" />
+  android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group>
+    <path android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.32" android:strokeWidth="7"
+      android:pathData="M32.615,62.467 A23,23 0 0,1 54,31" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
+      android:pathData="M54,31 A23,23 0 1,1 32.615,62.467" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
+      android:pathData="M44.5,63.5 L50.5,63.5 L50.5,57.5 L56.5,57.5 L56.5,51.5 L62.5,51.5 L62.5,44.5" />
   </group>
 </vector>

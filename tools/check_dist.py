@@ -1,5 +1,5 @@
 """發佈前檢查 dist\：update.json 的大小與 SHA-256 跟檔案一致；要公開的 exe／APK 裡沒有本機路徑。
-用法：python -I -X utf8 tools/check_dist.py   （結束碼 0＝過）
+用法：python -I -X utf8 tools/check_dist.py [版本]   （預設 dist 裡最新的版本資料夾；結束碼 0＝過）
 """
 import glob
 import hashlib
@@ -39,11 +39,15 @@ def leaks(blob: bytes):
 
 def main():
     bad = 0
-    dist = os.path.join(ROOT, "dist")
-    m = json.load(open(os.path.join(dist, "update.json"), encoding="utf-8"))
-    print("update.json：", m["product"], m["version"])
+    base = os.path.join(ROOT, "dist")
+    versions = [d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d)) and d.count(".") == 2 and d.replace(".", "").isdigit()]
+    ver = sys.argv[1] if len(sys.argv) > 1 else max(versions, key=lambda v: tuple(map(int, v.split("."))))
+    dist = os.path.join(base, ver)
+    sub = {"windows": "Windows", "android": "Android"}
+    m = json.load(open(os.path.join(dist, "更新簽章", "update.json"), encoding="utf-8"))
+    print(f"dist\\{ver}\\更新簽章\\update.json：", m["product"], m["version"])
     for k in ("windows", "android"):
-        f = os.path.join(dist, m[k]["file"])
+        f = os.path.join(dist, sub[k], m[k]["file"])
         b = open(f, "rb").read()
         ok = len(b) == m[k]["size"] and hashlib.sha256(b).hexdigest() == m[k]["sha256"]
         bad += not ok
@@ -53,7 +57,7 @@ def main():
         hit = leaks(open(exe, "rb").read())
         bad += bool(hit)
         print(f"  {os.path.basename(exe)}：{'沒有本機路徑' if not hit else hit}")
-    apk = os.path.join(dist, m["android"]["file"])
+    apk = os.path.join(dist, "Android", m["android"]["file"])
     with zipfile.ZipFile(apk) as z:
         hit = {}
         for name in z.namelist():

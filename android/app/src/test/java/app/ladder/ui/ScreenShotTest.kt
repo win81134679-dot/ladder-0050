@@ -10,6 +10,8 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import app.ladder.CashMove
 import app.ladder.Opening
+import app.ladder.RefMode
+import app.ladder.Rules
 import app.ladder.Side
 import app.ladder.Trade
 import app.ladder.TradeKind
@@ -61,8 +63,15 @@ class ScreenShotTest {
   @Test fun homeDue() {
     val env = ShotEnv()
     env.store.updateSettings { it.copy(finlabToken = "x".repeat(64)) }
+    env.store.setRules(Rules(refMode = RefMode.MY_FILL_PRICE))
     realAccount(env, opening.copy(refPrice = 103.0))
     shoot("phone-home-due.png") { LadderRoot(env.model) }
+  }
+
+  @Test fun homeEntry() {
+    val env = ShotEnv()
+    env.store.updateSettings { it.copy(finlabToken = "x".repeat(64)) }
+    shoot("phone-home-entry.png") { LadderRoot(env.model) }
   }
 
   @Test fun homeEmpty() {
@@ -149,9 +158,16 @@ class ScreenShotTest {
     shoot("phone-home-light-tall.png") { LadderRoot(env.model) }
   }
 
+  @Test @Config(sdk = [35], qualifiers = "w411dp-h1700dp-xhdpi", application = Application::class) fun homeEntryTall() {
+    val env = ShotEnv()
+    env.store.updateSettings { it.copy(finlabToken = "x".repeat(64)) }
+    shoot("phone-home-entry-tall.png") { LadderRoot(env.model) }
+  }
+
   @Test @Config(sdk = [35], qualifiers = "w411dp-h1700dp-xhdpi", application = Application::class) fun homeDueTall() {
     val env = ShotEnv()
     env.store.updateSettings { it.copy(finlabToken = "x".repeat(64)) }
+    env.store.setRules(Rules(refMode = RefMode.MY_FILL_PRICE))
     realAccount(env, opening.copy(refPrice = 103.0))
     env.store.addPendingBuy(app.ladder.PendingBuy("p1", "2026-11-25", 100.0, 9_240.0))
     shoot("phone-home-due-tall.png") { LadderRoot(env.model) }

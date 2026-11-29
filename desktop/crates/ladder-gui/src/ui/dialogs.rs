@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, Align, CornerRadius, Layout, Margin, Ui};
 use ladder_core::ledger;
-use ladder_core::model::{BackupPayload, PendingBuy, Rules, Side};
+use ladder_core::model::{BackupPayload, PendingBuy, RefMode, Rules, Side};
 
 use crate::app::{App, Dialog};
 use crate::fmt;
@@ -320,9 +320,11 @@ fn opening(app: &mut App, ui: &mut Ui, p: &Palette, f: &mut OpeningForm) -> Outc
     row(ui, p, "預備金", |ui| {
         widgets::field(ui, &mut f.cash, "元", 130.0, false);
     });
-    row(ui, p, "參考價", |ui| {
-        widgets::field(ui, &mut f.ref_price, "空白＝那天收盤", 130.0, false);
-    });
+    if app.st.rules.ref_mode == RefMode::MyFillPrice {
+        row(ui, p, "參考價", |ui| {
+            widgets::field(ui, &mut f.ref_price, "空白＝那天收盤", 130.0, false);
+        });
+    }
     let built = f.build();
     if let Err(e) = &built {
         ui.add_space(4.0);

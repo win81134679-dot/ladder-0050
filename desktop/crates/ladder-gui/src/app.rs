@@ -11,7 +11,7 @@ use eframe::egui;
 use ladder_core::engine;
 use ladder_core::finlab::{self, MarketReport, Signed};
 use ladder_core::ledger::{self, LedgerError, Position};
-use ladder_core::model::{Account, BackupPayload, Bar, NextStep, PendingBuy, TradeKind};
+use ladder_core::model::{Account, BackupPayload, Bar, NextStep, PendingBuy, RefMode, TradeKind};
 use ladder_core::quote::{self, Quote};
 use ladder_core::oauth::{self, GoogleClient};
 use ladder_core::sync::{self, BundledFirebase, Decision, Session, SyncError};
@@ -30,9 +30,11 @@ pub static EXIT_CODE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI3
 
 pub const SYMBOL: &str = "0050";
 
-/// 上次成交（參考價從哪來）：首頁「上次 84.45，11-20 加碼」。
+/// 參考價從哪來：首頁「距上次訊號 +9.4%（上次訊號 84.45，11-20 加碼）」；「我的成交價」模式是「距上次成交 …（上次 84.45，…）」。
 #[derive(Debug, Clone, PartialEq)]
 pub struct RefInfo {
+    /// 「距上次訊號」或「距上次成交」。
+    pub heading: &'static str,
     pub price: f64,
     pub date: Option<NaiveDate>,
     pub label: &'static str,
@@ -217,7 +219,7 @@ pub fn has_ledger(st: &BackupPayload) -> bool {
 }
 
 fn ref_info(st: &BackupPayload, next: &NextStep, pos: Option<&Position>, sim: Option<&Series>) -> Option<RefInfo> {
-    if next.uses_account {
+    if next.uses_account && st.rules.ref_mode == RefMode::MyFillPrice {
         let pos = pos?;
         let from_trade = st
             .trades
@@ -232,10 +234,10 @@ fn ref_info(st: &BackupPayload, next: &NextStep, pos: Option<&Position>, sim: Op
             _ if pos.ref_date == st.opening.date => "期初",
             _ => "自己決定",
         };
-        return Some(RefInfo { price: next.ref_price, date: pos.ref_date, label });
+        return Some(RefInfo { heading: "距上次成交", price: next.ref_price, date: pos.ref_date, label });
     }
     let last = sim?.rows.iter().rev().find(|r| r.signal_close.is_some() && r.label != "入金買進")?;
-    Some(RefInfo { price: next.ref_price, date: Some(last.date), label: last.label })
+    Some(RefInfo { heading: "距上次訊號", price: last.signal_close?, date: Some(last.date), label: last.label })
 }
 
 impl App {

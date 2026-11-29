@@ -26,6 +26,8 @@ pub enum Demo {
     HomeDue,
     /// 首頁，有一筆入金待買。
     HomePending,
+    /// 首頁，帳戶還沒填：今天進場的試算。
+    HomeEntry,
     Account,
     /// 帳戶頁開著「記一筆成交」（從首頁「我買了」進來的樣子）。
     Trade,
@@ -43,7 +45,7 @@ pub enum Demo {
 impl Demo {
     pub fn page(self) -> Page {
         match self {
-            Demo::Home | Demo::HomeDue | Demo::HomePending => Page::Home,
+            Demo::Home | Demo::HomeDue | Demo::HomePending | Demo::HomeEntry => Page::Home,
             Demo::Account | Demo::Trade | Demo::TradeFilled | Demo::Cash => Page::Account,
             Demo::History => Page::History,
             Demo::Settings | Demo::SettingsSignedIn => Page::Settings,
@@ -89,6 +91,7 @@ pub fn parse(argv: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
                     "home" => Demo::Home,
                     "home-due" => Demo::HomeDue,
                     "home-pending" => Demo::HomePending,
+                    "home-entry" => Demo::HomeEntry,
                     "account" => Demo::Account,
                     "trade" => Demo::Trade,
                     "trade-filled" => Demo::TradeFilled,
@@ -96,7 +99,7 @@ pub fn parse(argv: impl IntoIterator<Item = OsString>) -> Result<Args, String> {
                     "history" => Demo::History,
                     "settings" => Demo::Settings,
                     "settings-signed-in" => Demo::SettingsSignedIn,
-                    other => return Err(format!("--demo 不認得「{other}」（home／home-due／home-pending／account／trade／trade-filled／cash／history／settings／settings-signed-in）")),
+                    other => return Err(format!("--demo 不認得「{other}」（home／home-due／home-pending／home-entry／account／trade／trade-filled／cash／history／settings／settings-signed-in）")),
                 })
             }
             other => return Err(format!("不認得的參數 {other}")),

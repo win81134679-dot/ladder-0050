@@ -47,7 +47,10 @@ pub fn load(which: Demo) -> Result<DemoData, String> {
     let mut p = BackupPayload::default();
     p.settings.finlab_token = "demo".into();
     p.settings.fugle_api_key = "demo".into();
-    p.opening = Opening { date: Some(d("2026-11-03")), shares: 2374.0, avg_cost: 88.12, cash: 117_572.0, ref_price: 0.0 };
+    let filled = which != Demo::HomeEntry;
+    if filled {
+        p.opening = Opening { date: Some(d("2026-11-03")), shares: 2374.0, avg_cost: 88.12, cash: 117_572.0, ref_price: 0.0 };
+    }
     let trade = |id: &str, date: &str, side: Side, shares: f64, price: f64, fee: f64, kind: TradeKind, signal: Option<(&str, f64)>, note: &str| Trade {
         id: id.into(),
         date: d(date),
@@ -66,7 +69,11 @@ pub fn load(which: Demo) -> Result<DemoData, String> {
         trade("demo-1", "2026-11-05", Side::Sell, 100.0, 91.50, 13.0, TradeKind::Manual, None, "手動減一點"),
         trade("demo-2", "2026-11-21", Side::Buy, 321.0, 84.30, 38.0, TradeKind::Add, Some(("2026-11-20", ref_close)), "零股盤中"),
     ];
-    p.cash_moves = vec![CashMove { date: d("2026-11-25"), amount: 10_000.0, note: "11 月入金".into() }];
+    if filled {
+        p.cash_moves = vec![CashMove { date: d("2026-11-25"), amount: 10_000.0, note: "11 月入金".into() }];
+    } else {
+        p.trades.clear();
+    }
     if which == Demo::HomePending {
         // 一筆還在下個交易日內（週五入金、週一開盤），一筆已經過期（11-25 入金、下個交易日 11-26 早過了）。
         p.pending_buys = vec![

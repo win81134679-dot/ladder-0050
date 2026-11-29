@@ -39,6 +39,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ladder.Action
+import app.ladder.EntryPlan
+import app.ladder.NextStep
+import app.ladder.Opening
 import app.ladder.Guard
 import app.ladder.PendingBuy
 import app.ladder.R
@@ -104,6 +107,12 @@ fun HomeScreen(model: AppModel, onRecord: (TradeDraft) -> Unit, onOpenSettings: 
               val today = model.clock().atZone(IntradayQuote.TAIPEI).toLocalDate()
               pending.forEach { b -> PendingBanner(b, today) { onRecord(TradeDraft(TradeKind.CONTRIB_BUY, Side.BUY, b.shares.roundToLong(), b.id)) } }
               RingBlock(p, onOpenAccount)
+              p.step.entry?.let { e ->
+                EntryCard(p.step, e) {
+                  model.store.setOpening(Opening(p.step.asOf, 0.0, 0.0, e.invest, 0.0))
+                  onRecord(TradeDraft(TradeKind.CONTRIB_BUY, Side.BUY, e.shares))
+                }
+              }
               // 到價那天卡片改顯示「這筆成交之後」的下一步（參考價換成今天收盤），不然會叫人用舊價位再做一次。
               val levels = p.step.afterDue ?: p.step
               val afterFill = p.step.afterDue != null
@@ -184,7 +193,7 @@ private fun PriceCard(model: AppModel, p: Plan, snap: MarketSnapshot, refresh: R
       }
       p.last?.let { l ->
         Text(
-          "距上次成交${Fmt.NB}${NotificationText.signedPct(step.close / l.price - 1)}（上次${Fmt.NB}${Fmt.price(l.price)}，${shortDate(l.date)}${Fmt.NB}${l.label}）",
+          "距上次${if (l.signal) "訊號" else "成交"}${Fmt.NB}${NotificationText.signedPct(step.close / l.price - 1)}（上次${Fmt.NB}${Fmt.price(l.price)}，${shortDate(l.date)}${Fmt.NB}${l.label}）",
           style = MaterialTheme.typography.bodyMedium.merge(Tnum),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -229,7 +238,36 @@ private fun RingBlock(p: Plan, onOpenAccount: () -> Unit) {
     Text("股票${Fmt.NB}${Fmt.pct(step.weightNow)}｜預備金${Fmt.NB}${Fmt.pct(1 - step.weightNow)}", style = MaterialTheme.typography.bodyLarge.merge(Tnum))
     Text("總資產${Fmt.NB}約${Fmt.NB}${Fmt.wan(step.equity)}", style = MaterialTheme.typography.bodyMedium.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!p.real) {
-      FilledTonalButton(onClick = onOpenAccount) { Text("模擬帳戶（去「帳戶」填你的）") }
+      FilledTonalButton(onClick = onOpenAccount) { Text(Fmt.keep("今天進場的試算（去「帳戶」填你的）")) }
+    }
+  }
+}
+
+/** 帳戶沒填時的進場卡：用主色、不用紅綠（不是加碼也不是減碼）。 */
+@Composable
+private fun EntryCard(step: NextStep, e: EntryPlan, onEnter: () -> Unit) {
+  val nb = Fmt.NB
+  val open = NotificationText.nextOpen(LocalDate.parse(step.asOf))
+  val same = Fmt.pct(e.weight) == Fmt.pct(e.targetWeight)
+  Card(
+    Modifier.fillMaxWidth().testTag("entry-card"),
+    shape = MaterialTheme.shapes.large,
+    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+  ) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Text("今天進場（投入${nb}${Fmt.wan(e.invest)}）", style = MaterialTheme.typography.titleMedium.merge(Tnum), fontWeight = FontWeight.Bold)
+      if (e.shares > 0) {
+        Text(Fmt.keep("${open}買 ${Fmt.sh(e.shares)}${Fmt.about(e.shares.toDouble(), e.price)}"), style = MaterialTheme.typography.bodyLarge.merge(Tnum))
+      } else {
+        Text("投入${nb}${Fmt.wan(e.invest)}${nb}買不起 1 股", style = MaterialTheme.typography.bodyLarge)
+      }
+      val tail = if (same) "（跟策略現在一樣）" else "（策略現在是${nb}${Fmt.pct(e.targetWeight)}）"
+      Text(
+        Fmt.keep("預備金留${nb}${Fmt.wan(e.cashLeft)}，${NotificationText.weights(0.0, e.weight)}$tail"),
+        style = MaterialTheme.typography.bodyMedium.merge(Tnum),
+      )
+      Text("投入金額到設定〈模擬帳戶〉改。", style = MaterialTheme.typography.bodySmall)
+      if (e.shares > 0) Button(onClick = onEnter, modifier = Modifier.testTag("entry-confirm")) { Text("我照這個進場了") }
     }
   }
 }

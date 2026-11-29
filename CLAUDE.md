@@ -14,7 +14,7 @@
 3. 歷史模擬（2008 起、預設參數）的 33 筆成交日期與動作跟 `docs/vectors/ladder_default.json` 逐筆相同，期末資產差 < 0.01 元；五份向量全過。
 4. 每個設定項改動後，`下載/0050加減碼/backup.json` 在 5 秒內更新；在乾淨安裝的 App 匯入那份檔，首頁數字跟原機相同。
 5. 到價（今天收盤 ≤ 加碼價或 ≥ 減碼價）當天，手機在設定的時間收到通知寫明「明天開盤買／賣幾股」。
-6. `gradlew :app:testDebugUnitTest assembleRelease` 全過，APK 在 `dist\`，裝到手機能開。
+6. `gradlew :app:testDebugUnitTest assembleRelease` 全過，APK 在 `dist\<版本>\Android\`，裝到手機能開。
 
 ## 範圍與取捨
 
@@ -67,7 +67,7 @@ signing\                 Android 簽章金鑰 ladder-release.jks＋keystore.prop
 keys\                    發行私鑰 update-signing.key（簽 update.json；不進版本庫，靠每週備份）
 installer\               Inno Setup 腳本 ladder.iss＋繁中語言檔
 release-notes\           每一版的更新說明 <版本>.json、發佈紀錄 released.tsv
-dist\                    APK、Windows 安裝檔、update.json／.sig（不進版本庫）
+dist\                    每版一個資料夾 <版本>\Android、Windows、更新簽章；發版工具只留最新 3 版（不進版本庫）
 google-services.json     Firebase 專案設定（不進版本庫；Android 建置時讀成 BuildConfig 預設）
 oauth.json               Google OAuth 用戶端 ID 與桌面密鑰（不進版本庫；build-installer.ps1 把 projectId、apiKey、desktopClientId、desktopClientSecret 寫成安裝檔裡 exe 旁的 firebase.json）
 PROGRESS.md              經過與接續交接
@@ -92,7 +92,7 @@ python -I -X utf8 tools\run_live.py gradle    # 或 cargo
 ```powershell
 # 先把 desktop\Cargo.toml 的 [workspace.package] version 與 build.gradle.kts 的 versionName 改成同一個版本、versionCode +1，
 # 寫 release-notes\<版本>.json（{"zh-TW": "…"}），兩邊測試跑綠，再：
-powershell -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Version 0.2.0 -Notes release-notes\0.2.0.json            # dry-run：只產 dist\ 四個檔並自驗
+powershell -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Version 0.2.0 -Notes release-notes\0.2.0.json            # dry-run：只產 dist\0.2.0\ 四個檔並自驗，清掉第 4 舊以後的版本
 powershell -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Version 0.2.0 -Notes release-notes\0.2.0.json -Publish   # 真的發：要使用者同意
 powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 [-Release]   # 只編 Windows 安裝檔（Inno Setup 6，只編譯不執行）
 powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -DryRun      # 只產 desktop\target\installer-stage\firebase.json、印鍵名
@@ -118,3 +118,9 @@ powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -DryRun      
 - 到價那天 `NextStep.afterDue` 是「照建議成交後」的下一步；首頁卡片、盤中距離、尾盤預警都用 `afterDue ?: step`。
 - 會進安裝檔的 Rust 程式（ladder-gui、ladder-cli、ladder-core 的非測試碼）不要用 `env!("CARGO_MANIFEST_DIR")` 組路徑：字串原樣編進 exe，`--remap-path-prefix` 換不掉，`build-installer.ps1 -Release` 會擋下（`demo.rs` 2026-11-30 踩過，改成從 exe 往上找）。
 - release 開 R8：serializer 類別會被改名，查 APK 時找序列化名稱字串（`app.ladder.BackupPayload`、`exportedAt`），不要找 `$$serializer`。
+- 參考價預設是策略的（從模擬起始日回放的 `simulate().refPrice`），帳戶只決定股數；帳戶沒填時首頁是「今天進場」試算，不是 2008 起的模擬帳戶。理由在 `docs\畫面.md`〈訊號從 2008 起算，資金從今天起算〉。
+
+## LOGO
+
+唯一的原始檔是 `tools\make_logo.py`（持股環 69%＋環內三階，底色＝主色 #2F5FC9 漸層）。改了就跑它，再到 `desktop\` 跑 `cargo run -p ladder-gui --example make_icon` 產 Windows 的 `icon.ico`／`icon.png`。
+Windows 側欄的小 LOGO（`ladder-gui\src\ui\mod.rs` 的 `logo()`）是手畫的同一造型，要跟著改。2026-11-30 起取代從 VPN快傳 沿用的圖示（使用者：「LOGO怎麼用VPN快傳的換一個吧」）。

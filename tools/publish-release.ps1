@@ -2,7 +2,9 @@
 # 用法：powershell -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Version 0.2.0 -Notes release-notes\0.2.0.json [-Publish] [-SkipBuild]
 #   不加 -Publish：檢查版本號 → 編 release APK 與 Windows 安裝檔 → 產生並簽 update.json → 用程式內建公鑰驗一次 → 列出要上傳的四個檔。不碰 GitHub。
 #   加 -Publish：再 gh release create v<版本>，成功後記到 release-notes\released.tsv。所有已安裝的手機與電腦都會收到這個更新，發之前先確認。
-#   -SkipBuild：沿用 dist\ 裡已經編好的 APK 與安裝檔，只重產 update.json 與簽章。
+#   -SkipBuild：沿用 dist\<版本>\ 裡已經編好的 APK 與安裝檔，只重產 update.json 與簽章。
+# 產出放 dist\<版本>\Android\（APK）、Windows\（安裝檔）、更新簽章\（update.json、update.sig、release-body.md）。
+# dist\ 只留版本最新的 3 個資料夾，更舊的與 dist\ 根目錄散放的舊檔每次跑完都清掉（使用者 2026-11-30：「以後只留近3個版本並分類好資料夾」）。
 # notes JSON：{"zh-TW": "…"}。
 [CmdletBinding()]
 param(
@@ -48,9 +50,11 @@ foreach ($h in $history) {
   if ([int]$h.versionCode -ge $versionCode) { throw "versionCode $versionCode 不比已發佈的 v$($h.version)（versionCode $($h.versionCode)）大：Android 不讓它覆蓋安裝" }
 }
 
-$setup = Join-Path $dist "Ladder0050-Setup-$Version.exe"
-$apk = Join-Path $dist "ladder-0050-$Version.apk"
-New-Item -ItemType Directory -Force -Path $dist | Out-Null
+$verDir = Join-Path $dist $Version
+$setup = Join-Path $verDir "Windows\Ladder0050-Setup-$Version.exe"
+$apk = Join-Path $verDir "Android\ladder-0050-$Version.apk"
+$signDir = Join-Path $verDir '更新簽章'
+foreach ($d in (Split-Path -Parent $setup), (Split-Path -Parent $apk), $signDir) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 
 if (-not $SkipBuild) {
   if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
@@ -82,8 +86,8 @@ try {
 } finally { Pop-Location }
 $admin = Join-Path $desktop 'target\release\ladder-admin.exe'
 
-$manifest = Join-Path $dist 'update.json'
-$sig = Join-Path $dist 'update.sig'
+$manifest = Join-Path $signDir 'update.json'
+$sig = Join-Path $signDir 'update.sig'
 Invoke-Native { & $admin manifest --version $Version --windows $setup --android $apk --notes $notesPath --out $manifest }
 if ($LASTEXITCODE) { throw '產生 update.json 失敗' }
 Invoke-Native { & $admin sign $manifest --key $key --out $sig }
@@ -103,8 +107,20 @@ foreach ($pair in @(@($setup, $m.windows), @($apk, $m.android))) {
 $notesJson = Get-Content -LiteralPath $notesPath -Raw -Encoding UTF8 | ConvertFrom-Json
 $body = @("## 0050 加減碼 $Version", '', $notesJson.'zh-TW', '', '| 檔案 | SHA-256 |', '|---|---|',
   "| $(Split-Path -Leaf $setup) | $($m.windows.sha256) |", "| $(Split-Path -Leaf $apk) | $($m.android.sha256) |") -join "`n"
-$bodyFile = Join-Path $dist 'release-body.md'
+$bodyFile = Join-Path $signDir 'release-body.md'
 [IO.File]::WriteAllText($bodyFile, $body, (New-Object Text.UTF8Encoding $false))
+
+# 只留最新 3 版：dist\ 底下名字是 x.y.z 的資料夾照版本排序，其餘的舊資料夾與根目錄散放的檔一律清掉
+$keep = 3
+$verDirs = @(Get-ChildItem -LiteralPath $dist -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Name } -Descending)
+foreach ($old in ($verDirs | Select-Object -Skip $keep)) {
+  Remove-Item -LiteralPath $old.FullName -Recurse -Force
+  Write-Host "清掉舊版：dist\$($old.Name)"
+}
+foreach ($loose in (Get-ChildItem -LiteralPath $dist -File)) {
+  Remove-Item -LiteralPath $loose.FullName -Force
+  Write-Host "清掉 dist\ 根目錄的舊檔：$($loose.Name)"
+}
 
 Write-Host "要上傳到 $repo 的 v$Version："
 foreach ($f in $setup, $apk, $manifest, $sig) {

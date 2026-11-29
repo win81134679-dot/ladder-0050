@@ -1,5 +1,7 @@
 # 0050 加減碼
 
+<img src="docs/logo.svg" width="96" alt="0050 加減碼">
+
 跟 TradingView 那支「加減碼」策略同一套規則，做成手機 App（Android）與電腦版（Windows）。
 每天自動抓 0050 的收盤，照**你自己記的持倉**算出：
 
@@ -15,8 +17,8 @@
 
 ## 安裝
 
-- **Android**：把 `dist\ladder-0050-<版本>.apk` 傳到手機安裝（第一次要允許「安裝未知應用程式」）。Android 10 以上。
-- **Windows**：執行 `dist\Ladder0050-Setup-<版本>.exe`，或直接開 `desktop\target\release\ladder-gui.exe`。
+- **Android**：把 `dist\<版本>\Android\ladder-0050-<版本>.apk`（或 GitHub Releases） 傳到手機安裝（第一次要允許「安裝未知應用程式」）。Android 10 以上。
+- **Windows**：執行 `dist\<版本>\Windows\Ladder0050-Setup-<版本>.exe`（或 GitHub Releases），或直接開 `desktop\target\release\ladder-gui.exe`。
 
 ## 第一次用
 

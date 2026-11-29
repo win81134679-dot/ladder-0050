@@ -8,7 +8,8 @@
 use chrono::{Datelike, NaiveDate};
 
 use crate::indicators::{self, Market};
-use crate::model::{Account, Action, Bar, ContribPolicy, Fill, Guard, GuardStatus, NextStep, Performance, Rules, SimResult, SimSetup, SizeMode};
+use crate::ledger;
+use crate::model::{Account, Action, Bar, ContribPolicy, EntryPlan, Fill, Guard, GuardStatus, NextStep, Performance, RefMode, Rules, SimResult, SimSetup, SizeMode};
 
 const TRADING_DAYS: f64 = 252.0;
 
@@ -295,23 +296,89 @@ fn guard_status(mk: &Market, guard: Guard, gnow: bool, scale: f64) -> GuardStatu
     GuardStatus { active: gnow, sma200: s200.map(|v| v * scale), sma200_rising: rising, detail }
 }
 
+/// 在 `price` 買得起的最多整股數：連預估手續費（跟「記一筆成交」同一套，見 [`ledger::est_fee`]）一起不超過 `budget`。
+fn affordable_shares(budget: f64, price: f64, rules: &Rules) -> i64 {
+    if budget <= 0.0 || price <= 0.0 {
+        return 0;
+    }
+    let mut n = (budget / price).floor() as i64;
+    while n > 0 && n as f64 * price + ledger::est_fee(n as f64 * price, rules) > budget + 1e-9 {
+        n -= 1;
+    }
+    n
+}
+
+/// 今天投入 `capital`、照目標持股 `target_weight` 在收盤 `price` 進場：股數在「投入 × 目標持股」之內買得起的最多整股，其餘是預備金。
+pub fn entry_plan(capital: f64, target_weight: f64, price: f64, rules: &Rules) -> EntryPlan {
+    let shares = affordable_shares(capital * target_weight, price, rules);
+    let cost = shares as f64 * price;
+    let fee = if shares > 0 { ledger::est_fee(cost, rules) } else { 0.0 };
+    let cash_left = capital - cost - fee;
+    EntryPlan { capital, price, target_weight, shares, cost, fee, cash_left, weight: weight(shares as f64, cash_left, price) }
+}
+
+/// 嚴格晚於 `d` 的下一個平日。國定假日 App 不知道，只跳週末。
+pub fn next_trading_day(d: NaiveDate) -> NaiveDate {
+    let mut n = d + chrono::Duration::days(1);
+    while matches!(n.weekday(), chrono::Weekday::Sat | chrono::Weekday::Sun) {
+        n += chrono::Duration::days(1);
+    }
+    n
+}
+
+/// 策略自己的帳戶現況（價位已換成真實價）：規則從 `sim.start_date` 回放到今天收盤，還沒成交的今天訊號不算。
+/// 參考價是**今天訊號之前**的那個：今天到價的話 `simulate` 已經把參考價換成今天收盤，直接拿會讓到價判斷永遠不成立，所以參考價取到昨天為止的回放。
+fn strategy_account(bars: &[Bar], rules: &Rules, sim: &SimSetup, s0: usize) -> Result<Account, EngineError> {
+    let last = bars.len() - 1;
+    let k = bars[last].real_scale();
+    let full = simulate(bars, rules, sim)?;
+    let ref_adj = if last > s0 { simulate(&bars[..last], rules, sim)?.ref_price } else { full.ref_price };
+    Ok(Account { shares: full.shares / k, cash: full.cash, ref_price: ref_adj * k, ref_date: None })
+}
+
 /// 最後一天收盤之後的下一步，價位全部換成真實價（ADJ × 最後一天 rawClose／close）。
-/// 帳戶有填（股數或預備金 > 0）就用它，參考價沒填用今天收盤；沒填帳戶就用模擬帳戶。
+///
+/// 帳戶有填（股數或預備金 > 0）：股數與預備金用它；參考價「訊號收盤」模式用策略的參考價（跟帳戶無關），
+/// 「我的成交價」模式用 `account.ref_price`（沒填用今天收盤）。
+/// 帳戶沒填：回傳「今天進場」的試算（`entry`），目標持股是策略今天的持股 %，加碼、減碼卡用進場之後的帳戶算。
 /// 保護的「剛觸發／剛結束」用前一天的狀態判斷，因為真實帳戶沒有模擬的狀態可看。
 pub fn next_step(bars: &[Bar], rules: &Rules, sim: &SimSetup, account: &Account) -> Result<NextStep, EngineError> {
     let s0 = start_index(bars, sim.start_date)?;
+    let close = bars[bars.len() - 1].raw_close;
+    if account.is_set() {
+        let ref_price = match rules.ref_mode {
+            RefMode::SignalClose => strategy_account(bars, rules, sim, s0)?.ref_price,
+            RefMode::MyFillPrice if account.ref_price > 0.0 => account.ref_price,
+            RefMode::MyFillPrice => close,
+        };
+        return step(bars, rules, sim, s0, Holding { shares: account.shares, cash: account.cash, ref_price }, true);
+    }
+    let strat = strategy_account(bars, rules, sim, s0)?;
+    let view = step(bars, rules, sim, s0, Holding { shares: strat.shares, cash: strat.cash, ref_price: strat.ref_price }, false)?;
+    let target = view.after_due.as_ref().map_or(view.weight_now, |a| a.weight_now);
+    let plan = entry_plan(sim.capital, target, close, rules);
+    let ref_price = view.after_due.as_ref().map_or(view.ref_price, |a| a.ref_price);
+    let mut n = step(bars, rules, sim, s0, Holding { shares: plan.shares as f64, cash: plan.cash_left, ref_price }, false)?;
+    n.due = None;
+    n.after_due = None;
+    n.entry = Some(plan);
+    Ok(n)
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Holding {
+    shares: f64,
+    cash: f64,
+    ref_price: f64,
+}
+
+fn step(bars: &[Bar], rules: &Rules, sim: &SimSetup, s0: usize, pos: Holding, uses_account: bool) -> Result<NextStep, EngineError> {
     let mk = indicators::market(bars);
     let last = bars.len() - 1;
     let last_bar = bars[last];
     let k = last_bar.real_scale();
     let close = last_bar.raw_close;
-    let uses_account = account.is_set();
-    let (sh, cash, r) = if uses_account {
-        (account.shares, account.cash, if account.ref_price > 0.0 { account.ref_price } else { close })
-    } else {
-        let res = simulate(bars, rules, sim)?;
-        (res.shares / k, res.cash, res.ref_price * k)
-    };
+    let Holding { shares: sh, cash, ref_price: r } = pos;
     let e = sh * close + cash;
     let weight_now = if e > 0.0 { sh * close / e } else { 0.0 };
     let g = guard_series(&mk, bars, rules.guard, s0);
@@ -347,10 +414,10 @@ pub fn next_step(bars: &[Bar], rules: &Rules, sim: &SimSetup, account: &Account)
         action = Some(Action::Restore);
         pend = (sim.initial_weight * e - sh * close).max(0.0);
     }
-    let mut after: Option<Account> = None;
+    let mut after: Option<Holding> = None;
     let due = action.filter(|_| pend.abs() > 0.0).map(|action| {
         let ex = execute(sh, cash, pend, close, rules);
-        after = Some(Account { shares: ex.shares, cash: ex.cash, ref_price: close, ref_date: Some(last_bar.date) });
+        after = Some(Holding { shares: ex.shares, cash: ex.cash, ref_price: close });
         Fill {
             date: last_bar.date,
             action,
@@ -384,14 +451,15 @@ pub fn next_step(bars: &[Bar], rules: &Rules, sim: &SimSetup, account: &Account)
         guard: guard_status(&mk, rules.guard, gnow, k),
         due,
         after_due: match after {
-            Some(acc) => {
-                let mut n = next_step(bars, rules, sim, &acc)?;
+            Some(pos) => {
+                let mut n = step(bars, rules, sim, s0, pos, uses_account)?;
                 n.due = None;
                 n.after_due = None;
                 Some(Box::new(n))
             }
             None => None,
         },
+        entry: None,
     })
 }
 

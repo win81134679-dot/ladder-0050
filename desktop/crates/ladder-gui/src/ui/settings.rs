@@ -71,8 +71,12 @@ fn rules(app: &mut App, ui: &mut Ui, p: &Palette) -> bool {
     widgets::setting(ui, "買進手續費", "預設 0.1425 %", |ui| c |= widgets::stepper(ui, &mut r.fee_buy, 100.0, 0.01, 0.0..=2.0, 4, " %"));
     widgets::setting(ui, "賣出手續費＋稅", "預設 0.2425 %（ETF）；個股改 0.4425", |ui| c |= widgets::stepper(ui, &mut r.fee_sell, 100.0, 0.01, 0.0..=2.0, 4, " %"));
     widgets::setting(ui, "預備金年利率", "預備金每天照這個利率計息（模擬用）", |ui| c |= widgets::stepper(ui, &mut r.cash_rate_year, 100.0, 0.1, 0.0..=10.0, 1, " %"));
-    widgets::setting(ui, "參考價用", "下一個加碼價、減碼價從哪個價算", |ui| {
-        if let Some(i) = widgets::segmented(ui, "ref", &["訊號那天的收盤", "我的成交價"], if r.ref_mode == RefMode::SignalClose { 0 } else { 1 }) {
+    let ref_help = match r.ref_mode {
+        RefMode::SignalClose => "預設：從起始日回放規則，最後一次訊號那天的收盤，跟 TradingView 版一致",
+        RefMode::MyFillPrice => "從你的期初與每筆加碼、減碼成交價算",
+    };
+    widgets::setting(ui, "參考價用", ref_help, |ui| {
+        if let Some(i) = widgets::segmented(ui, "ref", &["策略的訊號收盤（預設）", "我的成交價"], if r.ref_mode == RefMode::SignalClose { 0 } else { 1 }) {
             r.ref_mode = if i == 0 { RefMode::SignalClose } else { RefMode::MyFillPrice };
             c = true;
         }
@@ -156,7 +160,7 @@ fn date_field(ui: &mut Ui, id: &str, value: &mut Option<NaiveDate>, hint: &str) 
 fn sim(app: &mut App, ui: &mut Ui, p: &Palette) -> bool {
     let mut c = false;
     let s = &mut app.st.sim;
-    widgets::setting(ui, "從哪天開始模擬", "預設 2008-01-01", |ui| {
+    widgets::setting(ui, "訊號從哪天開始算", "預設 2008-01-01。加碼價、減碼價是規則從這天一路算下來的，改了參考價會變", |ui| {
         let mut d = Some(s.start_date);
         if date_field(ui, "sim-start", &mut d, "2008-01-01")
             && let Some(d) = d
@@ -165,8 +169,10 @@ fn sim(app: &mut App, ui: &mut Ui, p: &Palette) -> bool {
             c = true;
         }
     });
-    widgets::setting(ui, "起始資金", "預設 50,000", |ui| c |= widgets::stepper(ui, &mut s.capital, 1.0, 10_000.0, 1_000.0..=100_000_000.0, 0, " 元"));
-    widgets::setting(ui, "一開始先買", "起始資金的幾 %，其餘是預備金", |ui| c |= pct_stepper(ui, &mut s.initial_weight, 5.0, 100.0));
+    widgets::setting(ui, "投入資金", "預設 50,000。帳戶還沒填時，首頁照這個金額算今天進場；歷史頁的回測也從這個金額起算，年化、回撤跟金額無關", |ui| {
+        c |= widgets::stepper(ui, &mut s.capital, 1.0, 10_000.0, 1_000.0..=100_000_000.0, 0, " 元")
+    });
+    widgets::setting(ui, "一開始先買", "投入資金的幾 %，其餘是預備金；只用在起始日那天", |ui| c |= pct_stepper(ui, &mut s.initial_weight, 5.0, 100.0));
     let k = &mut s.contribution;
     widgets::setting(ui, "模擬的每月入金", "填了歷史模擬就每月入一筆；0＝不入金", |ui| c |= widgets::stepper(ui, &mut k.amount, 1.0, 1_000.0, 0.0..=10_000_000.0, 0, " 元"));
     widgets::setting(ui, "每月幾號", "那天收盤後入帳（非交易日順延）", |ui| {
@@ -395,10 +401,10 @@ fn updates(app: &mut App, ui: &mut Ui, p: &Palette) {
     }
 }
 
-const RULES_TEXT: &str = "參考價＝上一次成交時的收盤價（第一天用開盤價買 50%，其餘是預備金）。\
+const RULES_TEXT: &str = "參考價＝策略上一次訊號那天的收盤價（規則從起始日回放，第一天用開盤價買 50%，其餘是預備金）。\
 收盤 ≤ 參考價 ×（1−10%）→ 下個交易日開盤加碼：用掉現在預備金的 50%。\
 收盤 ≥ 參考價 ×（1+20%）→ 下個交易日開盤減碼：賣掉現在股票的 20%。每減一次庫存少一截，越減越少。\
-每次成交後參考價改成那天收盤。\
+每次訊號後參考價改成那天收盤。\
 崩盤保護（預設「空頭停止加碼」）：收盤在 SMA200 下、而且 SMA200 比 20 天前低時，到了加碼價也不買；減碼照常。";
 
 const TESTED_TEXT: &str = "不偷看未來的驗證（2026-11-29）：跟一直抱著比，每年少 6～8 點；跟同風險的固定比例再平衡比，固定用這組預設略好（SPY 每年約 +0.4 點）、每年重調參數就分不出來；所以固定用這組規則、不要重調參數。（參考，看過全期資料：0050 2008 起每月一個起點各抱 10 年，預設年化 +9.1%／平均回撤 −17%／最差 −32%，一直抱著 +12.8%／−32%／−52%。2026-11 六週跌 27% 的急殺，保護沒觸發。）";

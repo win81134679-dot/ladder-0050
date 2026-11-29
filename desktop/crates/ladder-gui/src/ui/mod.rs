@@ -87,17 +87,36 @@ fn sidebar(app: &mut App, ui: &mut Ui, p: &Palette) {
     });
 }
 
-/// 跟 exe 圖示同一個造型：藍色圓角方塊上一個白色持股環。
+/// 跟 exe 圖示同一個造型（原始檔 tools\make_logo.py）：主色圓角方塊、白色持股環 69%、環內往上三階。
+/// 座標照 make_logo.py 的 108 格、前景放大 1.45 倍換算。
 fn logo(ui: &Ui, r: egui::Rect) {
     let painter = ui.painter();
-    painter.rect_filled(r, CornerRadius::same(10), egui::Color32::from_rgb(0x3B, 0x6F, 0xD8));
+    painter.rect_filled(r, CornerRadius::same(8), egui::Color32::from_rgb(0x2F, 0x5F, 0xC9));
+    let u = r.width() / 108.0 * 1.45;
     let c = r.center();
-    painter.circle_stroke(c, 10.0, egui::Stroke::new(3.0, egui::Color32::from_white_alpha(90)));
-    let pts: Vec<egui::Pos2> = (0..=40)
-        .map(|i| -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * 0.69 * i as f32 / 40.0)
-        .map(|a| c + vec2(a.cos(), a.sin()) * 10.0)
+    let at = |x: f32, y: f32| c + vec2((x - 54.0) * u, (y - 54.0) * u);
+    let ring = 23.0 * u;
+    let w = 7.0 * u;
+    let arc = |from: f32, to: f32| -> Vec<egui::Pos2> {
+        (0..=40)
+            .map(|i| -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * (from + (to - from) * i as f32 / 40.0))
+            .map(|a| c + vec2(a.cos(), a.sin()) * ring)
+            .collect()
+    };
+    painter.add(egui::Shape::line(arc(0.69, 1.0), egui::Stroke::new(w, egui::Color32::from_white_alpha(82))));
+    let solid = arc(0.0, 0.69);
+    for end in [solid[0], solid[solid.len() - 1]] {
+        painter.circle_filled(end, w / 2.0, egui::Color32::WHITE);
+    }
+    painter.add(egui::Shape::line(solid, egui::Stroke::new(w, egui::Color32::WHITE)));
+    let steps: Vec<egui::Pos2> = [(44.5, 63.5), (50.5, 63.5), (50.5, 57.5), (56.5, 57.5), (56.5, 51.5), (62.5, 51.5), (62.5, 44.5)]
+        .iter()
+        .map(|&(x, y)| at(x, y))
         .collect();
-    painter.add(egui::Shape::line(pts, egui::Stroke::new(3.0, egui::Color32::WHITE)));
+    for p in &steps {
+        painter.circle_filled(*p, 2.5 * u, egui::Color32::WHITE);
+    }
+    painter.add(egui::Shape::line(steps, egui::Stroke::new(5.0 * u, egui::Color32::WHITE)));
 }
 
 /// 頁面標題列：標題、說明、右側動作。

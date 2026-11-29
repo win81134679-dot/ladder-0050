@@ -364,13 +364,29 @@ pub struct GuardStatus {
     pub detail: String,
 }
 
+/// 帳戶還沒填時首頁的「今天進場」試算：投入 `capital`，照策略今天的持股 `target_weight` 在收盤 `price` 買 `shares` 股（整股數、可零股）。
+/// `weight` 是買完實際的持股 %（手續費從投入金額扣掉，所以略低於 `target_weight`）。
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EntryPlan {
+    pub capital: f64,
+    pub price: f64,
+    pub target_weight: f64,
+    pub shares: i64,
+    /// 股數 × 收盤，不含手續費。
+    pub cost: f64,
+    /// 預估手續費，跟「記一筆成交」表單同一套估法。
+    pub fee: f64,
+    pub cash_left: f64,
+    pub weight: f64,
+}
+
 /// 首頁要的全部數字。價位是真實價；`add_shares`／`cut_shares` 四捨五入到整股，`due.shares_delta` 是連續值（含手續費）。
 #[derive(Debug, Clone, PartialEq)]
 pub struct NextStep {
     pub as_of: NaiveDate,
     pub close: f64,
     pub ref_price: f64,
-    /// 用的是使用者填的帳戶（否則是模擬帳戶）。
+    /// 用的是使用者填的帳戶（否則是「今天進場」的試算，見 `entry`）。
     pub uses_account: bool,
     pub shares: f64,
     pub cash: f64,
@@ -389,6 +405,8 @@ pub struct NextStep {
     pub due: Option<Fill>,
     /// 到價那天：照 `due` 成交後（以今天收盤估）的下一步，參考價換成今天收盤；畫面顯示「成交後的下次加碼／減碼」。
     pub after_due: Option<Box<NextStep>>,
+    /// 帳戶沒填時才有：`shares`／`cash`／`weight_now` 與下次加碼、減碼都是進場之後的帳戶。
+    pub entry: Option<EntryPlan>,
 }
 
 /// 年化、最大回撤（負數），跟一直抱著比。

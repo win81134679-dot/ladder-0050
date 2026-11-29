@@ -40,6 +40,16 @@
 - 公開前外洩審查：腳本裡寫死的 .env 路徑移到 `tools\env_files.local.txt`（不進 git）、`check_dist.py` 執行時才算本機字串；掃描剩下的 email 都是測試假值與 Inno Setup 翻譯檔作者。
 - 公開 repo https://github.com/win81134679-dot/ladder-0050 （commit 身分用 GitHub noreply），發佈 v0.1.0。
 
+## 2026-11-30 早上：今天進場、策略參考價、新 LOGO（還沒發版）
+
+- 使用者「我現在才要入場資金應該是要設在今天 訊號從2008開始就從2008開始但初始資金是今天」「預設要用策略算的點位還是我記錄的持倉點位幫我想好」。定案寫在 `docs\畫面.md`〈訊號從 2008 起算，資金從今天起算〉：
+  - 參考價預設＝策略的（2008 起回放，今天到價時取今天訊號之前那個；Android `SimResult.refEntering`、Rust 回放到昨天），帳戶只決定股數；「我的成交價」留成選項。
+  - 帳戶沒填時首頁是「今天進場」試算（`EntryPlan`）：投入資金 × 策略現在持股 %（68.66%），進場卡按「我照這個進場了」設期初並開入金買進表單。
+  - 兩平台同一份向量逐項一致：92.40 價位下投入 5 萬＝371 股、費 48、預備金 15,671.60；加碼 76.00 買 103 股、減碼 101.35 賣 74 股。
+- 新 LOGO（持股環 69%＋三階），原始檔 `tools\make_logo.py`，Android 啟動／通知圖示、Windows exe 圖示與側欄同一造型，取代 VPN快傳 的圖示。
+- CLI `next` 的「明天不用動作」已改成下個交易日說法。
+- 測試：Rust `cargo test --workspace` 全過；Android Debug 205／Release 153 個 0 失敗、assembleRelease 成功。手機上裝的還是 0.1.0。
+
 ## 接續交接
 
 1. `cctodo attach "0050 加減碼 Android App"` 看板塊。
@@ -48,5 +58,5 @@
    - Windows：跑 `Ladder0050-Setup-0.1.0.exe`，用 Google 登入（開瀏覽器、127.0.0.1 回傳；注意 Bitdefender 有沒有擋）、立即同步，確認跟手機讀到同一份。
    - 兩邊都要在 App 裡填 FinLab token（或從備份匯入）。
 3. 下一版要改版號時：兩平台版本號一起改 → `tools\publish-release.ps1 -Version x.y.z -Notes release-notes\x.y.z.json`（dry-run）→ `check_dist.py` 過 → 加 `-Publish`；推送與發佈先問使用者。
-4. 已知小事：CLI `next` 沒到價時印「明天不用動作」（畫面已改下個交易日）；Android `USER_NOT_FOUND` 也當 refresh 失效處理（Firebase 文件有列）；沒加 nonce。
+4. 已知小事：Android `USER_NOT_FOUND` 也當 refresh 失效處理（Firebase 文件有列）；沒加 nonce。
 5. Windows 版不發系統通知（入金提醒、到價只在手機）。

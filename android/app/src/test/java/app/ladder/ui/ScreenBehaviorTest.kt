@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -19,10 +20,12 @@ import androidx.compose.ui.test.swipeLeft
 import app.ladder.CashMove
 import app.ladder.ContribPolicy
 import app.ladder.Opening
+import app.ladder.RefMode
 import app.ladder.Rules
 import app.ladder.Side
 import app.ladder.Trade
 import app.ladder.TradeKind
+import app.ladder.engine.Engine
 import java.time.Instant
 import kotlin.math.floor
 import kotlin.math.roundToLong
@@ -50,6 +53,12 @@ class ScreenBehaviorTest {
     it.store.updateSettings { s -> s.copy(finlabToken = "x".repeat(64)) }
     it.store.setOpening(opening)
   }
+
+  /** 期初的參考價只在「參考價用：我的成交價」才算數；預設模式用策略的參考價。 */
+  private fun envMyPrice(opening: Opening = Opening("2026-11-01", 1000.0, 80.0, 50_000.0, 100.0)) =
+    env(opening).also { it.store.setRules(Rules(refMode = RefMode.MY_FILL_PRICE)) }
+
+  private fun envUnset() = ShotEnv().also { it.store.updateSettings { s -> s.copy(finlabToken = "x".repeat(64)) } }
 
   private fun showAccount(env: ShotEnv) {
     compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { AccountScreen(env.model, null, onDraftConsumed = {}) } }
@@ -294,7 +303,7 @@ class ScreenBehaviorTest {
 
   @Test fun `到價橫幅寫下個交易日，括號金額是股數乘收盤`() {
     // 參考價 103：收盤 92.40 ≤ 103 × 0.9 ＝ 92.70，今天到加碼價。
-    val env = env(Opening("2026-11-01", 1277.0, 86.43, 53_000.0, 103.0))
+    val env = envMyPrice(Opening("2026-11-01", 1277.0, 86.43, 53_000.0, 103.0))
     compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model) } }
     compose.waitForIdle()
 
@@ -306,7 +315,7 @@ class ScreenBehaviorTest {
   }
 
   @Test fun `首頁卡片的百分比標距收盤，還沒到價的卡片不寫會寫錯的日期`() {
-    val env = env()
+    val env = envMyPrice()
     compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model) } }
     compose.waitForIdle()
     // 參考價 100：加碼價 90.00，距收盤 90.00/92.40−1 ＝ −2.6%。
@@ -315,7 +324,7 @@ class ScreenBehaviorTest {
   }
 
   @Test fun `設定改跌幾趴加碼，首頁的加碼價跟著變`() {
-    val env = env()
+    val env = envMyPrice()
     compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model) } }
     compose.waitForIdle()
     // 參考價 100：跌 10% 加碼＝90.00。
@@ -331,5 +340,43 @@ class ScreenBehaviorTest {
     compose.waitForIdle()
     compose.onNodeWithText("收盤${NB}80.00${NB}以下", substring = true).assertExists()
     compose.onNodeWithText("收盤${NB}90.00${NB}以下", substring = true).assertDoesNotExist()
+  }
+
+  @Test fun `帳戶沒填，首頁是今天進場的試算，按我照這個進場了才寫期初並開記成交表單`() {
+    val env = envUnset()
+    compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model) } }
+    compose.waitForIdle()
+    val e = Engine.nextStep(ShotBars.bars, env.store.rules.value, env.store.sim.value, app.ladder.Account()).entry!!
+    compose.onNodeWithTag("entry-card").assertExists()
+    compose.onNodeWithText(Fmt.keep("下個交易日（週一${NB}11-30）開盤買 ${Fmt.sh(e.shares)}"), substring = true).assertExists()
+    compose.onNodeWithText("投入金額到設定〈模擬帳戶〉改。").assertExists()
+    assertEquals(0.0, env.store.opening.value.cash, 0.0)
+
+    compose.onNodeWithTag("entry-confirm").performScrollTo().performClick()
+    compose.waitForIdle()
+    val o = env.store.opening.value
+    assertEquals("2026-11-27", o.date)
+    assertEquals(0.0, o.shares, 0.0)
+    assertEquals(50_000.0, o.cash, 0.0)
+    assertEquals(e.shares.toString(), compose.onNodeWithTag("trade-shares").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+    assertEquals("", compose.onNodeWithTag("trade-price").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+  }
+
+  @Test fun `帳戶有填就沒有進場卡，距上次寫訊號`() {
+    val env = env()
+    compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model) } }
+    compose.waitForIdle()
+    compose.onNodeWithTag("entry-card").assertDoesNotExist()
+    compose.onNodeWithText("距上次訊號", substring = true).assertExists()
+  }
+
+  @Test fun `期初的參考價欄只在我的成交價模式顯示`() {
+    val env = env()
+    compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { AccountScreen(env.model, null, onDraftConsumed = {}, initialSheet = AccountSheet.Opening) } }
+    compose.waitForIdle()
+    compose.onNodeWithText("參考價").assertDoesNotExist()
+    env.store.setRules(Rules(refMode = RefMode.MY_FILL_PRICE))
+    compose.waitForIdle()
+    compose.onNodeWithText("參考價").assertExists()
   }
 }

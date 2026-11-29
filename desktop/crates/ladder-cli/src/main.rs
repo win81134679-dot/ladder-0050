@@ -27,7 +27,7 @@ enum Cmd {
         /// 行情檔（market.json 或 docs\vectors\bars_0050_adj.json），預設用快取。
         #[arg(long)]
         bars: Option<PathBuf>,
-        /// 直接指定帳戶（不給就用設定裡的期初＋成交簿，再沒有就用模擬帳戶）。
+        /// 直接指定帳戶（不給就用設定裡的期初＋成交簿，再沒有就印「今天進場」的試算）。
         #[arg(long)]
         shares: Option<f64>,
         #[arg(long)]
@@ -144,6 +144,14 @@ fn pct(x: f64) -> String {
     format!("{:.1}%", x * 100.0)
 }
 
+/// 「下個交易日（週一 12-01）」，跟畫面同一種寫法；國定假日不知道，括號裡的日期讓人自己核對。
+fn next_open(after: NaiveDate) -> String {
+    use chrono::Datelike;
+    let d = engine::next_trading_day(after);
+    let weekday = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"][d.weekday().num_days_from_monday() as usize];
+    format!("下個交易日（{weekday} {}）", d.format("%m-%d"))
+}
+
 fn fetch(symbol: &str) -> Res {
     let st = state()?;
     let raw = std::env::var("finlab_token").ok().filter(|t| !t.trim().is_empty()).unwrap_or(st.settings.finlab_token.clone());
@@ -185,14 +193,23 @@ fn next(bars: Option<PathBuf>, shares: Option<f64>, cash: Option<f64>, ref_price
     };
     let n = engine::next_step(&bars, &st.rules, &st.sim, &account).map_err(|e| e.to_string())?;
     println!("{} 收盤 {:.2}，參考價 {:.2}", n.as_of, n.close, n.ref_price);
-    println!(
-        "{}：{:.0} 股＋預備金 {}，總資產 {}，股票 {}",
-        if n.uses_account { "你的帳戶" } else { "模擬帳戶" },
-        n.shares,
-        money(n.cash),
-        money(n.equity),
-        pct(n.weight_now)
-    );
+    match &n.entry {
+        Some(e) => {
+            println!(
+                "今天進場（投入 {} 元）：目標持股 {}（策略現在的持股），{}開盤買 {} 股（約 {} 元），預估手續費 {} 元，預備金留 {} 元，持股 0% → {}",
+                money(e.capital),
+                pct(e.target_weight),
+                next_open(n.as_of),
+                e.shares,
+                money(e.cost),
+                money(e.fee),
+                money(e.cash_left),
+                pct(e.weight)
+            );
+            println!("進場之後：{:.0} 股＋預備金 {}，總資產 {}，股票 {}", n.shares, money(n.cash), money(n.equity), pct(n.weight_now));
+        }
+        None => println!("你的帳戶：{:.0} 股＋預備金 {}，總資產 {}，股票 {}", n.shares, money(n.cash), money(n.equity), pct(n.weight_now)),
+    }
     let blocked = if n.guard.active { "（保護中不買）" } else { "" };
     println!(
         "加碼價 {:.2}（{:+.1}%）：買 {} 股、{} 元，股票 {} → {}{blocked}",
@@ -215,14 +232,15 @@ fn next(bars: Option<PathBuf>, shares: Option<f64>, cash: Option<f64>, ref_price
     println!("保護：{}", n.guard.detail);
     match n.due {
         Some(f) => println!(
-            "今天收盤已到價 → 明天開盤{}約 {:.0} 股（{} 元），股票 {} → {}",
+            "今天收盤已到價 → {}開盤{}約 {:.0} 股（{} 元），股票 {} → {}",
+            next_open(n.as_of),
             f.action.label(),
             f.shares_delta.abs(),
             money(f.amount.abs()),
             pct(f.weight_before),
             pct(f.weight_after)
         ),
-        None => println!("今天沒有到價，明天不用動作"),
+        None => println!("今天沒有到價：到價後，下個交易日開盤才動作，現在不用動"),
     }
     Ok(())
 }

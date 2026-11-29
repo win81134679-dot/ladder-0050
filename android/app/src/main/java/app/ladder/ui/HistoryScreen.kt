@@ -116,7 +116,7 @@ fun HistoryScreen(model: AppModel) {
         item {
           // 跟 Windows 版同一句：說清楚這條歷史是從哪天、用多少錢、用誰的紀錄算的。
           Note(
-            if (mine) "從你的期初或第一筆紀錄起，用你記的成交；入金出金不算報酬（時間加權）" else "從 ${sim.startDate} 起、起始資金 ${Fmt.money(sim.capital)}，照目前的規則跑",
+            if (mine) "從你的期初或第一筆紀錄起，用你記的成交；入金出金不算報酬（時間加權）" else "從 ${sim.startDate} 起、投入資金 ${Fmt.money(sim.capital)}，照目前的規則跑",
             Modifier.padding(horizontal = 4.dp),
           )
         }

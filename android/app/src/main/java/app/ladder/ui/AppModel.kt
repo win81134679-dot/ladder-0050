@@ -5,8 +5,10 @@ import app.ladder.Bar
 import app.ladder.CashMove
 import app.ladder.ContribPolicy
 import app.ladder.NextStep
+import app.ladder.Account
 import app.ladder.Opening
 import app.ladder.Position
+import app.ladder.RefMode
 import app.ladder.Rules
 import app.ladder.SimResult
 import app.ladder.SimSetup
@@ -174,11 +176,12 @@ class AppModel(
   }
 }
 
-/** 上次成交（參考價的來源）給現價卡的那一行。 */
-data class LastFill(val price: Double, val date: String, val label: String)
+/** 現價卡那一行的來源：[signal]＝策略最後一次訊號（參考價用訊號收盤時），否則是你記的上次成交。 */
+data class LastFill(val price: Double, val date: String, val label: String, val signal: Boolean = false)
 
 /**
- * 首頁要的全部東西。帳戶沒填就用模擬帳戶；成交簿有誤（例如匯入了賣超過的成交）時退回模擬，並把原因放在 [ledgerError]。
+ * 首頁要的全部東西。帳戶沒填就是「今天進場」的試算（[NextStep.entry]）；成交簿有誤（例如匯入了賣超過的成交）時退回試算，並把原因放在 [ledgerError]。
+ * [sim] 是策略從起始日回放的結果：參考價與「上次訊號」都來自它。
  */
 data class Plan(
   val step: NextStep,
@@ -190,6 +193,7 @@ data class Plan(
 )
 
 private val refKinds = setOf(TradeKind.ADD, TradeKind.CUT, TradeKind.DERISK, TradeKind.RESTORE)
+private val signalActions = setOf(Action.ADD, Action.CUT, Action.DERISK, Action.RESTORE)
 
 fun plan(bars: List<Bar>, rules: Rules, sim: SimSetup, opening: Opening, trades: List<Trade>, moves: List<CashMove>): Plan {
   var error: String? = null
@@ -200,25 +204,27 @@ fun plan(bars: List<Bar>, rules: Rules, sim: SimSetup, opening: Opening, trades:
     null
   }
   val account = pos?.account()
-  if (account != null && account.isSet) {
-    val step = Engine.nextStep(bars, rules, sim, account)
+  val real = account != null && account.isSet
+  val r = Engine.simulate(bars, LocalDate.parse(sim.startDate), rules, sim)
+  val step = Engine.nextStep(bars, rules, sim, if (real) account!! else Account0, r)
+  val signalLast = {
+    val k = bars.last().scaleTo(bars.last())
+    r.fills.lastOrNull { it.action in signalActions }?.let { LastFill(it.signalClose * k, it.date, Texts.action(it.action), signal = true) }
+  }
+  if (real) {
     val lastRef = trades.lastOrNull { it.kind in refKinds }
     val last = when {
-      lastRef != null -> LastFill(pos.refPrice, lastRef.signalDate.ifEmpty { lastRef.date }, Texts.kind(lastRef.kind))
-      trades.isNotEmpty() -> LastFill(pos.refPrice, pos.refDate, Texts.kind(trades.first().kind))
+      rules.refMode == RefMode.SIGNAL_CLOSE -> signalLast()
+      lastRef != null -> LastFill(pos!!.refPrice, lastRef.signalDate.ifEmpty { lastRef.date }, Texts.kind(lastRef.kind))
+      trades.isNotEmpty() -> LastFill(pos!!.refPrice, pos.refDate, Texts.kind(trades.first().kind))
       else -> LastFill(step.refPrice, opening.date, "期初")
     }
-    return Plan(step, true, pos, null, last, null)
+    return Plan(step, true, pos, r, last, null)
   }
-  val start = LocalDate.parse(sim.startDate)
-  val r = Engine.simulate(bars, start, rules, sim)
-  val step = Engine.nextStep(bars, rules, sim, Account0, r)
-  val f = r.fills.lastOrNull { it.action in setOf(Action.ADD, Action.CUT, Action.DERISK, Action.RESTORE) }
-  val last = f?.let { LastFill(step.refPrice, it.date, Texts.action(it.action)) }
-  return Plan(step, false, pos, r, last, error)
+  return Plan(step, false, pos, r, signalLast(), error)
 }
 
-private val Account0 = app.ladder.Account()
+private val Account0 = Account()
 
 /** 入金分配的預覽：照政策買多少股（四捨五入到 1 股）、預估手續費 [fee]，其餘 [toCash]＝金額−股數×收盤−預估費進預備金。 */
 data class DepositSplit(val shares: Long, val buyAmount: Double, val fee: Double, val toCash: Double, val weight: Double)

@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, NaiveDate};
 use eframe::egui::{self, Align, Color32, Layout, Ui};
-use ladder_core::model::{Action, Guard, NextStep, PendingBuy, TradeKind};
+use ladder_core::model::{Action, EntryPlan, Guard, NextStep, Opening, PendingBuy, TradeKind};
 use ladder_core::quote::PriceKind;
 
 use crate::app::{App, Dialog};
@@ -54,6 +54,9 @@ pub fn page(app: &mut App, ui: &mut Ui, p: &Palette) {
             ui.allocate_ui_with_layout(egui::vec2(left, 0.0), Layout::top_down(Align::Min), |ui| ring_card(app, ui, p, &next));
             ui.add_space(4.0);
             ui.allocate_ui_with_layout(egui::vec2(ui.available_width(), 0.0), Layout::top_down(Align::Min), |ui| {
+                if entry_card(app, ui, p, &next) {
+                    ui.add_space(12.0);
+                }
                 level_card(ui, p, &next, true);
                 ui.add_space(12.0);
                 level_card(ui, p, &next, false);
@@ -62,6 +65,9 @@ pub fn page(app: &mut App, ui: &mut Ui, p: &Palette) {
     } else {
         ring_card(app, ui, p, &next);
         ui.add_space(12.0);
+        if entry_card(app, ui, p, &next) {
+            ui.add_space(12.0);
+        }
         level_card(ui, p, &next, true);
         ui.add_space(12.0);
         level_card(ui, p, &next, false);
@@ -155,7 +161,8 @@ fn price_card(app: &mut App, ui: &mut Ui, p: &Palette, n: &NextStep) {
         }
         if let Some(r) = &app.d.ref_info {
             let when = r.date.map(|d| format!("，{} {}", short_date(d), r.label)).unwrap_or_default();
-            widgets::line(ui, num(format!("距上次成交 {}（上次 {}{when}）", fmt::signed_pct(n.close / r.price - 1.0), fmt::price(r.price)), 14.5, p.on_surface_variant));
+            let last = if r.heading == "距上次訊號" { "上次訊號" } else { "上次" };
+            widgets::line(ui, num(format!("{} {}（{last} {}{when}）", r.heading, fmt::signed_pct(n.close / r.price - 1.0), fmt::price(r.price)), 14.5, p.on_surface_variant));
         }
         if let Some(e) = &app.fetch_error {
             wrap(ui, text(e, 13.5, p.error));
@@ -276,13 +283,53 @@ fn ring_card(app: &mut App, ui: &mut Ui, p: &Palette, n: &NextStep) {
             ui.label(num(format!("股票 {}｜預備金 {}", fmt::pct(n.weight_now), fmt::pct(1.0 - n.weight_now)), 14.5, p.on_surface));
             ui.label(num(format!("總資產 約 {}", fmt::wan(n.equity)), 14.5, p.on_surface_variant));
             if !n.uses_account {
-                let r = ui.add(egui::Label::new(text("模擬帳戶（去「帳戶」填你的）", 13.5, p.primary)).sense(egui::Sense::click()));
+                let r = ui.add(egui::Label::new(text("今天進場的試算（去「帳戶」填你的）", 13.5, p.primary)).sense(egui::Sense::click()));
                 if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     app.page = Page::Account;
                 }
             }
         });
     });
+}
+
+/// 進場卡的三行字（標題、大字、補充）。持股從 0 起算；買不起 1 股時不叫人進場。
+fn entry_lines(e: &EntryPlan, as_of: NaiveDate) -> (String, String, String) {
+    let title = format!("今天進場（投入 {}）", fmt::wan(e.capital));
+    if e.shares <= 0 {
+        return (title, format!("投入{}{}{}買不起 1 股", fmt::NBSP, fmt::wan(e.capital), fmt::NBSP), "到設定〈模擬帳戶〉把投入資金調高。".into());
+    }
+    let same = if fmt::pct(e.weight) == fmt::pct(e.target_weight) { "跟策略現在一樣".to_string() } else { format!("策略現在是{}{}", fmt::NBSP, fmt::pct(e.target_weight)) };
+    (
+        title,
+        format!("{}開盤買 {}（約 {}）", fmt::next_open(as_of), fmt::qty(e.shares as f64), fmt::wan(e.cost)),
+        format!("預備金留 {}，持股 0% → {}（{same}）", fmt::wan(e.cash_left), fmt::pct(e.weight)),
+    )
+}
+
+/// 帳戶沒填時的「今天進場」卡；回傳有沒有畫（呼叫端據此決定要不要加間距）。
+fn entry_card(app: &mut App, ui: &mut Ui, p: &Palette, n: &NextStep) -> bool {
+    let Some(e) = n.entry else { return false };
+    let (title, big, rest) = entry_lines(&e, n.as_of);
+    let mut go = false;
+    widgets::card(ui, p.primary_container, |ui| {
+        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.label(bold(title, 14.0, p.on_primary_container));
+        wrap(ui, num_bold(big, 22.0, p.on_primary_container));
+        wrap(ui, num(rest, 14.5, p.on_primary_container));
+        wrap(ui, text("投入金額到設定〈模擬帳戶〉改。", 12.5, p.on_primary_container));
+        if e.shares > 0 {
+            ui.add_space(4.0);
+            go = widgets::button(ui, ButtonKind::Filled, None, "我照這個進場了", true).clicked();
+        }
+    });
+    if go {
+        app.st.opening = Opening { date: Some(n.as_of), shares: 0.0, avg_cost: 0.0, cash: e.capital, ref_price: 0.0 };
+        app.changed();
+        let mut f = TradeForm::new(TradeKind::ContribBuy, app.now().date(), Some(e.shares as f64), Some(n.close));
+        f.refresh_estimates(&app.st.rules, &app.bars);
+        app.dialog = Some(Dialog::Trade(f));
+    }
+    true
 }
 
 fn level_card(ui: &mut Ui, p: &Palette, step: &NextStep, add: bool) {
@@ -427,6 +474,20 @@ mod tests {
             guard: ladder_core::model::GuardStatus { active: false, sma200: None, sma200_rising: None, detail: String::new() },
             due: None,
             after_due: None,
+            entry: None,
         }
+    }
+
+    #[test]
+    fn the_entry_card_says_what_to_buy_next_open_and_what_stays_in_cash() {
+        let e = EntryPlan { capital: 50_000.0, price: 92.4, target_weight: 0.6866, shares: 371, cost: 34_280.4, fee: 48.0, cash_left: 15_671.6, weight: 0.6863 };
+        let (title, big, rest) = entry_lines(&e, d("2026-11-30"));
+        assert_eq!(title, "今天進場（投入 5.0\u{a0}萬）");
+        assert_eq!(big, "下個交易日（週二\u{a0}12-01）開盤買 371\u{a0}股（約 3.4\u{a0}萬）");
+        assert_eq!(rest, "預備金留 1.6\u{a0}萬，持股 0% → 69%（跟策略現在一樣）");
+        let far = EntryPlan { weight: 0.60, ..e };
+        assert!(entry_lines(&far, d("2026-11-30")).2.ends_with("（策略現在是\u{a0}69%）"));
+        let none = EntryPlan { shares: 0, cost: 0.0, fee: 0.0, cash_left: 50.0, weight: 0.0, capital: 50.0, ..e };
+        assert_eq!(entry_lines(&none, d("2026-11-30")).1, "投入\u{a0}50\u{a0}買不起 1 股");
     }
 }

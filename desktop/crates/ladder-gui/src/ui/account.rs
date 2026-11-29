@@ -42,7 +42,7 @@ pub fn page(app: &mut App, ui: &mut Ui, p: &Palette) {
     wrap(
         ui,
         text(
-            "下一個加碼價、減碼價從「參考價」算。預設參考價是訊號那天的收盤（跟 TradingView 版、研究一致），不是你的成交價；要改成用你的成交價，到設定〈規則〉切換。手動（自己決定）的成交不改參考價。",
+            format!("加碼價、減碼價預設從策略的參考價算：規則從 {} 回放到今天、最後一次訊號那天的收盤（跟 TradingView 版、研究一致），不是你的成交價。帳戶只決定買賣幾股。要改成用你的成交價，到設定〈規則〉切換；那個模式下自己決定的成交不改參考價。", app.st.sim.start_date),
             12.5,
             p.on_surface_variant,
         ),
@@ -81,7 +81,7 @@ fn position_card(app: &App, ui: &mut Ui, p: &Palette) {
     let Some(pos) = &app.d.position else {
         widgets::card(ui, p.surface_low, |ui| {
             ui.label(bold("還沒填你的帳戶", 17.0, p.on_surface));
-            wrap(ui, text("首頁現在用模擬帳戶算。按「期初持倉」填開始用 App 那天的股數、平均成本、預備金；之前的成交不用一筆筆補。", 14.0, p.on_surface_variant));
+            wrap(ui, text("首頁現在是「今天進場」的試算。按「期初持倉」填開始用 App 那天的股數、平均成本、預備金；之前的成交不用一筆筆補。", 14.0, p.on_surface_variant));
         });
         return;
     };

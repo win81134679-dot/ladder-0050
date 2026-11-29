@@ -5,7 +5,7 @@ mod common;
 use chrono::NaiveDate;
 use ladder_core::engine;
 use ladder_core::finlab;
-use ladder_core::model::{Account, Action, Bar, ContribPolicy, Contribution, Guard, Rules, SimSetup, SizeMode};
+use ladder_core::model::{Account, Action, Bar, ContribPolicy, Contribution, Guard, RefMode, Rules, SimSetup, SizeMode};
 
 fn d(s: &str) -> NaiveDate {
     NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
@@ -190,12 +190,43 @@ fn next_step_levels_come_from_my_reference_price_in_real_prices() {
 }
 
 #[test]
-fn reference_defaults_to_todays_close_when_account_has_none() {
+fn my_fill_price_mode_defaults_to_todays_close_when_account_has_no_reference() {
     let bars = flat_then(100.0, 95.0, 1.0);
     let acct = Account { ref_price: 0.0, ..my_account() };
-    let n = engine::next_step(&bars, &Rules { guard: Guard::None, ..Rules::default() }, &sim_from_start(), &acct).unwrap();
+    let rules = Rules { guard: Guard::None, ref_mode: RefMode::MyFillPrice, ..Rules::default() };
+    let n = engine::next_step(&bars, &rules, &sim_from_start(), &acct).unwrap();
     assert!((n.ref_price - 95.0).abs() < 1e-9);
     assert!((n.add_price - 85.5).abs() < 1e-9);
+}
+
+#[test]
+fn signal_close_mode_uses_the_strategys_reference_not_the_account_one() {
+    let bars = flat_then(100.0, 95.0, 1.0);
+    let sim = sim_from_start();
+    for ledger_ref in [0.0, 50.0, 100.0, 500.0] {
+        let acct = Account { ref_price: ledger_ref, ..my_account() };
+        let n = engine::next_step(&bars, &Rules { guard: Guard::None, ..Rules::default() }, &sim, &acct).unwrap();
+        assert!((n.ref_price - 100.0).abs() < 1e-9, "期初參考價 {ledger_ref} 不該影響：策略從起始日開盤 100 買進，之後沒有訊號");
+        assert!((n.add_price - 90.0).abs() < 1e-9 && (n.cut_price - 120.0).abs() < 1e-9);
+        assert!((n.shares - 1000.0).abs() < 1e-9 && (n.cash - 100_000.0).abs() < 1e-9, "股數與預備金仍用你的帳戶");
+        assert!(n.uses_account && n.entry.is_none());
+    }
+}
+
+#[test]
+fn strategy_reference_on_a_signal_day_is_the_one_before_todays_signal() {
+    let bars = flat_then(100.0, 89.0, 1.0);
+    let rules = Rules { guard: Guard::None, ..Rules::default() };
+    let wrong_ledger_ref = Account { ref_price: 500.0, ..my_account() };
+    let n = engine::next_step(&bars, &rules, &sim_from_start(), &wrong_ledger_ref).unwrap();
+    assert!((n.ref_price - 100.0).abs() < 1e-9, "simulate 在今天出訊號時已把參考價換成今天收盤，直接用會讓今天的到價判斷落空");
+    assert_eq!(n.due.expect("收盤 89 ≤ 90，到加碼價").action, Action::Add);
+    assert!((n.after_due.expect("到價那天").ref_price - 89.0).abs() < 1e-9);
+
+    let mine = Rules { ref_mode: RefMode::MyFillPrice, ..rules };
+    let n = engine::next_step(&bars, &mine, &sim_from_start(), &wrong_ledger_ref).unwrap();
+    assert!((n.ref_price - 500.0).abs() < 1e-9, "我的成交價模式照舊用帳戶推出來的參考價");
+    assert_eq!(n.due.expect("89 ≥ 500×0.8？不是，但 89 ≤ 450 是加碼").action, Action::Add);
 }
 
 #[test]
@@ -244,14 +275,80 @@ fn guard_blocks_buying_but_not_selling() {
     assert!((due.shares_delta + 200.0).abs() < 1e-9);
 }
 
+/// 向量行情換成 2026-11-27 收盤 92.40 的真實價位（跟 GUI 示範資料同一個換法）。
+fn bars_scaled_to_92_40() -> Vec<Bar> {
+    let mut bars = vector_bars();
+    let scale = 92.40 / bars.last().unwrap().close;
+    for b in &mut bars {
+        b.raw_close = b.close * scale;
+    }
+    bars
+}
+
+fn four(x: f64) -> String {
+    format!("{x:.4}")
+}
+
 #[test]
-fn empty_account_uses_the_simulation() {
-    let bars = vector_bars();
-    let res = engine::simulate(&bars, &Rules::default(), &SimSetup::default()).unwrap();
+fn entry_plan_buys_the_most_whole_shares_inside_budget_including_the_fee() {
+    let rules = Rules::default();
+    let p = engine::entry_plan(50_000.0, 0.6865905936706739, 92.40, &rules);
+    assert_eq!((p.shares, p.fee), (371, 48.0));
+    assert!((p.cost - 34_280.40).abs() < 1e-9 && (p.cash_left - 15_671.60).abs() < 1e-9);
+    let budget = 50_000.0 * 0.6865905936706739;
+    assert!(p.cost + p.fee <= budget, "含費用在預算內");
+    assert!((372.0 * 92.40) + ladder_core::ledger::est_fee(372.0 * 92.40, &rules) > budget, "再多 1 股就超過");
+
+    let none = engine::entry_plan(50_000.0, 0.0, 92.40, &rules);
+    assert_eq!((none.shares, none.fee, none.cash_left, none.weight), (0, 0.0, 50_000.0, 0.0));
+    let tiny = engine::entry_plan(50.0, 1.0, 92.40, &rules);
+    assert_eq!((tiny.shares, tiny.cash_left), (0, 50.0), "一股都買不起就不進場，也不收費");
+
+    let fixed_fee = Rules { min_fee: 20.0, ..rules };
+    let q = engine::entry_plan(10_000.0, 1.0, 100.0, &fixed_fee);
+    assert_eq!(q.shares, 99, "100 股要 10,000 + 費 20 超過預算，退到 99 股");
+}
+
+#[test]
+fn empty_account_gives_todays_entry_at_the_strategys_weight() {
+    let bars = bars_scaled_to_92_40();
     let n = engine::next_step(&bars, &Rules::default(), &SimSetup::default(), &Account::default()).unwrap();
     assert!(!n.uses_account);
-    assert!((n.ref_price - res.ref_price).abs() < 1e-9, "向量的 ADJ 沒有 rawClose，換算倍數是 1");
-    assert!((n.equity - (res.shares * bars.last().unwrap().close + res.cash)).abs() < 1e-6);
+    let e = n.entry.expect("帳戶沒填要有進場試算");
+    assert_eq!((e.shares, e.fee), (371, 48.0));
+    assert_eq!(
+        [four(e.capital), four(e.price), four(e.target_weight), four(e.cost), four(e.cash_left), four(e.weight)],
+        ["50000.0000", "92.4000", "0.6866", "34280.4000", "15671.6000", "0.6863"]
+    );
+    assert_eq!([four(n.shares), four(n.cash), four(n.equity), four(n.weight_now)], ["371.0000", "15671.6000", "49952.0000", "0.6863"], "之後的帳戶是進場之後的");
+    assert_eq!([four(n.ref_price), four(n.add_price), four(n.cut_price)], ["84.4500", "76.0000", "101.3500"], "跟 TradingView 版同一組價位");
+    assert_eq!([n.add_shares, n.cut_shares], [103, 74]);
+    assert_eq!([four(n.add_amount), four(n.weight_after_add)], ["7835.8000", "0.8213"]);
+    assert_eq!([four(n.cut_amount), four(n.weight_after_cut)], ["7520.1700", "0.5649"]);
+    assert!(n.due.is_none() && n.after_due.is_none());
+}
+
+#[test]
+fn entry_numbers_on_the_raw_vector_prices() {
+    let bars = vector_bars();
+    let n = engine::next_step(&bars, &Rules::default(), &SimSetup::default(), &Account::default()).unwrap();
+    let e = n.entry.unwrap();
+    assert_eq!((four(e.price), e.shares, e.fee), ("731.5884".to_string(), 46, 47.0), "向量檔沒有 rawClose，真實價就是 ADJ 收盤");
+    assert_eq!([four(e.target_weight), four(e.cash_left), four(e.weight)], ["0.6866", "16299.9350", "0.6737"]);
+    assert_eq!([four(n.ref_price), four(n.add_price), four(n.cut_price)], ["668.6433", "601.7500", "802.4000"]);
+    assert_eq!([n.add_shares, n.cut_shares], [14, 9]);
+}
+
+#[test]
+fn entry_on_a_signal_day_uses_the_weight_after_the_fill_and_todays_close_as_reference() {
+    let bars = flat_then(100.0, 89.0, 1.0);
+    let rules = Rules { guard: Guard::None, ..Rules::default() };
+    let n = engine::next_step(&bars, &rules, &sim_from_start(), &Account::default()).unwrap();
+    let e = n.entry.unwrap();
+    assert!(e.target_weight > 0.73 && e.target_weight < 0.74, "起始日買 50%（250 股），在 89 加碼預備金的一半之後約 73%：{}", e.target_weight);
+    assert!(n.due.is_none() && n.after_due.is_none(), "進場試算不另外顯示到價橫幅");
+    assert!((n.ref_price - 89.0).abs() < 1e-9, "到價那天，進場之後的下次加碼、減碼從今天收盤算");
+    assert!((n.add_price - 80.10).abs() < 1e-9 && (n.cut_price - 106.80).abs() < 1e-9);
 }
 
 #[test]

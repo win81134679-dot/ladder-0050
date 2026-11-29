@@ -1,0 +1,501 @@
+{
+ "bars": [
+  {
+   "date": "2026-11-02",
+   "rawClose": 90.0
+  },
+  {
+   "date": "2026-11-03",
+   "rawClose": 89.5
+  },
+  {
+   "date": "2026-11-19",
+   "rawClose": 85.1
+  },
+  {
+   "date": "2026-11-20",
+   "rawClose": 84.45
+  },
+  {
+   "date": "2026-11-21",
+   "rawClose": 84.9
+  },
+  {
+   "date": "2026-11-24",
+   "rawClose": 88.0
+  },
+  {
+   "date": "2026-11-25",
+   "rawClose": 91.2
+  },
+  {
+   "date": "2026-11-26",
+   "rawClose": 92.0
+  },
+  {
+   "date": "2026-11-27",
+   "rawClose": 92.4
+  }
+ ],
+ "cases": [
+  {
+   "name": "期初而已，參考價用期初日收盤",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 1.0,
+    "minFee": 1.0,
+    "refMode": "SIGNAL_CLOSE"
+   },
+   "opening": {
+    "date": "2026-11-02",
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "cash": 40000.0,
+    "refPrice": 0.0
+   },
+   "trades": [],
+   "cashMoves": [],
+   "expect": {
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "costBasis": 35248.0,
+    "cash": 40000.0,
+    "realizedPnl": 0.0,
+    "feesPaid": 0.0,
+    "netDeposits": 0.0,
+    "refPrice": 90.0,
+    "refDate": "2026-11-02"
+   }
+  },
+  {
+   "name": "加碼一筆，實付手續費、訊號收盤重設參考價",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 1.0,
+    "minFee": 1.0,
+    "refMode": "SIGNAL_CLOSE"
+   },
+   "opening": {
+    "date": "2026-11-02",
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "cash": 40000.0,
+    "refPrice": 0.0
+   },
+   "trades": [
+    {
+     "id": "t1",
+     "date": "2026-11-21",
+     "side": "BUY",
+     "shares": 321,
+     "price": 84.3,
+     "fee": 11.0,
+     "tax": null,
+     "kind": "ADD",
+     "signalDate": "2026-11-20",
+     "signalClose": 84.45,
+     "note": ""
+    }
+   ],
+   "cashMoves": [],
+   "expect": {
+    "shares": 721.0,
+    "avgCost": 86.43453536754508,
+    "costBasis": 62319.3,
+    "cash": 12928.7,
+    "realizedPnl": 0.0,
+    "feesPaid": 11.0,
+    "netDeposits": 0.0,
+    "refPrice": 84.45,
+    "refDate": "2026-11-20"
+   }
+  },
+  {
+   "name": "加碼沒填訊號收盤：用成交日前一個交易日收盤",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 1.0,
+    "minFee": 1.0,
+    "refMode": "SIGNAL_CLOSE"
+   },
+   "opening": {
+    "date": "2026-11-02",
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "cash": 40000.0,
+    "refPrice": 0.0
+   },
+   "trades": [
+    {
+     "id": "t1",
+     "date": "2026-11-21",
+     "side": "BUY",
+     "shares": 321,
+     "price": 84.3,
+     "fee": null,
+     "tax": null,
+     "kind": "ADD",
+     "signalDate": "",
+     "signalClose": 0.0,
+     "note": ""
+    }
+   ],
+   "cashMoves": [],
+   "expect": {
+    "shares": 721.0,
+    "avgCost": 86.47198335644939,
+    "costBasis": 62346.3,
+    "cash": 12901.7,
+    "realizedPnl": 0.0,
+    "feesPaid": 38.0,
+    "netDeposits": 0.0,
+    "refPrice": 84.45,
+    "refDate": "2026-11-21"
+   }
+  },
+  {
+   "name": "參考價用我的成交價",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 1.0,
+    "minFee": 1.0,
+    "refMode": "MY_FILL_PRICE"
+   },
+   "opening": {
+    "date": "2026-11-02",
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "cash": 40000.0,
+    "refPrice": 0.0
+   },
+   "trades": [
+    {
+     "id": "t1",
+     "date": "2026-11-21",
+     "side": "BUY",
+     "shares": 321,
+     "price": 84.3,
+     "fee": null,
+     "tax": null,
+     "kind": "ADD",
+     "signalDate": "2026-11-20",
+     "signalClose": 84.45,
+     "note": ""
+    }
+   ],
+   "cashMoves": [],
+   "expect": {
+    "shares": 721.0,
+    "avgCost": 86.47198335644939,
+    "costBasis": 62346.3,
+    "cash": 12901.7,
+    "realizedPnl": 0.0,
+    "feesPaid": 38.0,
+    "netDeposits": 0.0,
+    "refPrice": 84.3,
+    "refDate": "2026-11-20"
+   }
+  },
+  {
+   "name": "手動買不動參考價、估手續費有 2.8 折與下限",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 0.28,
+    "minFee": 1.0,
+    "refMode": "SIGNAL_CLOSE"
+   },
+   "opening": {
+    "date": "2026-11-02",
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "cash": 40000.0,
+    "refPrice": 0.0
+   },
+   "trades": [
+    {
+     "id": "t1",
+     "date": "2026-11-24",
+     "side": "BUY",
+     "shares": 3,
+     "price": 88.0,
+     "fee": null,
+     "tax": null,
+     "kind": "MANUAL",
+     "signalDate": "",
+     "signalClose": 0.0,
+     "note": ""
+    },
+    {
+     "id": "t2",
+     "date": "2026-11-25",
+     "side": "BUY",
+     "shares": 100,
+     "price": 91.2,
+     "fee": null,
+     "tax": null,
+     "kind": "MANUAL",
+     "signalDate": "",
+     "signalClose": 0.0,
+     "note": ""
+    }
+   ],
+   "cashMoves": [],
+   "expect": {
+    "shares": 503.0,
+    "avgCost": 88.73956262425448,
+    "costBasis": 44636.0,
+    "cash": 30612.0,
+    "realizedPnl": 0.0,
+    "feesPaid": 4.0,
+    "netDeposits": 0.0,
+    "refPrice": 90.0,
+    "refDate": "2026-11-02"
+   }
+  },
+  {
+   "name": "減碼賣出：平均成本沖銷、估稅、已實現",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 1.0,
+    "minFee": 1.0,
+    "refMode": "SIGNAL_CLOSE"
+   },
+   "opening": {
+    "date": "2026-11-02",
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "cash": 40000.0,
+    "refPrice": 0.0
+   },
+   "trades": [
+    {
+     "id": "t1",
+     "date": "2026-11-21",
+     "side": "BUY",
+     "shares": 321,
+     "price": 84.3,
+     "fee": 11.0,
+     "tax": null,
+     "kind": "ADD",
+     "signalDate": "2026-11-20",
+     "signalClose": 84.45,
+     "note": ""
+    },
+    {
+     "id": "t2",
+     "date": "2026-11-27",
+     "side": "SELL",
+     "shares": 144,
+     "price": 92.4,
+     "fee": null,
+     "tax": null,
+     "kind": "CUT",
+     "signalDate": "2026-11-26",
+     "signalClose": 92.0,
+     "note": ""
+    }
+   ],
+   "cashMoves": [],
+   "expect": {
+    "shares": 577.0,
+    "avgCost": 86.43453536754508,
+    "costBasis": 49872.72690707351,
+    "cash": 26203.300000000003,
+    "realizedPnl": 828.0269070735085,
+    "feesPaid": 42.0,
+    "netDeposits": 0.0,
+    "refPrice": 92.0,
+    "refDate": "2026-11-26"
+   }
+  },
+  {
+   "name": "入金出金同一天先入帳再成交",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 1.0,
+    "minFee": 1.0,
+    "refMode": "SIGNAL_CLOSE"
+   },
+   "opening": {
+    "date": "2026-11-02",
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "cash": 40000.0,
+    "refPrice": 0.0
+   },
+   "trades": [
+    {
+     "id": "t1",
+     "date": "2026-11-25",
+     "side": "BUY",
+     "shares": 100,
+     "price": 91.2,
+     "fee": null,
+     "tax": null,
+     "kind": "CONTRIB_BUY",
+     "signalDate": "",
+     "signalClose": 0.0,
+     "note": ""
+    }
+   ],
+   "cashMoves": [
+    {
+     "date": "2026-11-25",
+     "amount": 10000.0,
+     "note": "11 月"
+    },
+    {
+     "date": "2026-11-26",
+     "amount": -2000.0,
+     "note": "出金"
+    }
+   ],
+   "expect": {
+    "shares": 500.0,
+    "avgCost": 88.76,
+    "costBasis": 44380.0,
+    "cash": 38868.0,
+    "realizedPnl": 0.0,
+    "feesPaid": 12.0,
+    "netDeposits": 8000.0,
+    "refPrice": 90.0,
+    "refDate": "2026-11-02"
+   }
+  },
+  {
+   "name": "全部賣光後成本歸零",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 1.0,
+    "minFee": 1.0,
+    "refMode": "SIGNAL_CLOSE"
+   },
+   "opening": {
+    "date": "2026-11-02",
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "cash": 40000.0,
+    "refPrice": 0.0
+   },
+   "trades": [
+    {
+     "id": "t1",
+     "date": "2026-11-27",
+     "side": "SELL",
+     "shares": 400,
+     "price": 92.4,
+     "fee": 52.0,
+     "tax": 36.0,
+     "kind": "CUT",
+     "signalDate": "2026-11-27",
+     "signalClose": 92.4,
+     "note": ""
+    }
+   ],
+   "cashMoves": [],
+   "expect": {
+    "shares": 0.0,
+    "avgCost": 0.0,
+    "costBasis": 0.0,
+    "cash": 76872.0,
+    "realizedPnl": 1624.0,
+    "feesPaid": 88.0,
+    "netDeposits": 0.0,
+    "refPrice": 92.4,
+    "refDate": "2026-11-27"
+   }
+  },
+  {
+   "name": "賣超過持股是錯誤",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 1.0,
+    "minFee": 1.0,
+    "refMode": "SIGNAL_CLOSE"
+   },
+   "opening": {
+    "date": "2026-11-02",
+    "shares": 400.0,
+    "avgCost": 88.12,
+    "cash": 40000.0,
+    "refPrice": 0.0
+   },
+   "trades": [
+    {
+     "id": "t1",
+     "date": "2026-11-27",
+     "side": "SELL",
+     "shares": 401,
+     "price": 92.4,
+     "fee": null,
+     "tax": null,
+     "kind": "MANUAL",
+     "signalDate": "",
+     "signalClose": 0.0,
+     "note": ""
+    }
+   ],
+   "cashMoves": [],
+   "error": "2026-11-27 賣 401 股，但只有 400.0 股"
+  },
+  {
+   "name": "沒有期初、從零開始",
+   "rules": {
+    "feeBuy": 0.001425,
+    "feeSell": 0.002425,
+    "feeDiscount": 1.0,
+    "minFee": 1.0,
+    "refMode": "SIGNAL_CLOSE"
+   },
+   "opening": {
+    "date": "",
+    "shares": 0.0,
+    "avgCost": 0.0,
+    "cash": 0.0,
+    "refPrice": 0.0
+   },
+   "trades": [
+    {
+     "id": "t1",
+     "date": "2026-11-03",
+     "side": "BUY",
+     "shares": 50,
+     "price": 89.5,
+     "fee": null,
+     "tax": null,
+     "kind": "MANUAL",
+     "signalDate": "",
+     "signalClose": 0.0,
+     "note": ""
+    }
+   ],
+   "cashMoves": [
+    {
+     "date": "2026-11-03",
+     "amount": 5000.0,
+     "note": ""
+    }
+   ],
+   "expect": {
+    "shares": 50.0,
+    "avgCost": 89.62,
+    "costBasis": 4481.0,
+    "cash": 519.0,
+    "realizedPnl": 0.0,
+    "feesPaid": 6.0,
+    "netDeposits": 5000.0,
+    "refPrice": 89.5,
+    "refDate": "2026-11-03"
+   }
+  }
+ ]
+}

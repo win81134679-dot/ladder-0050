@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- secrets.bin 用 Keystore 的金鑰加密，金鑰綁這台、換機解不開；market.json 是可重抓的行情快取。 -->
+<data-extraction-rules>
+  <cloud-backup>
+    <exclude domain="file" path="store/secrets.bin" />
+    <exclude domain="file" path="market.json" />
+  </cloud-backup>
+  <device-transfer>
+    <exclude domain="file" path="store/secrets.bin" />
+    <exclude domain="file" path="market.json" />
+  </device-transfer>
+</data-extraction-rules>

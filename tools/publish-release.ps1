@@ -1,0 +1,122 @@
+﻿# 發佈新版本到 github.com/win81134679-dot/ladder-0050 的 Releases（兩個平台的自動更新都讀它）。
+# 用法：powershell -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Version 0.2.0 -Notes release-notes\0.2.0.json [-Publish] [-SkipBuild]
+#   不加 -Publish：檢查版本號 → 編 release APK 與 Windows 安裝檔 → 產生並簽 update.json → 用程式內建公鑰驗一次 → 列出要上傳的四個檔。不碰 GitHub。
+#   加 -Publish：再 gh release create v<版本>，成功後記到 release-notes\released.tsv。所有已安裝的手機與電腦都會收到這個更新，發之前先確認。
+#   -SkipBuild：沿用 dist\ 裡已經編好的 APK 與安裝檔，只重產 update.json 與簽章。
+# notes JSON：{"zh-TW": "…"}。
+[CmdletBinding()]
+param(
+  [Parameter(Mandatory = $true)][string]$Version,
+  [Parameter(Mandatory = $true)][string]$Notes,
+  [switch]$Publish,
+  [switch]$SkipBuild
+)
+$ErrorActionPreference = 'Stop'
+# 外部指令的進度印在 stderr；被轉向時 PS 5.1 會當成錯誤，在這裡面只看結束碼
+function Invoke-Native([scriptblock]$Command) { $ErrorActionPreference = 'Continue'; & $Command }
+$root = Split-Path -Parent $PSScriptRoot
+$desktop = Join-Path $root 'desktop'
+$android = Join-Path $root 'android'
+$dist = Join-Path $root 'dist'
+$repo = 'win81134679-dot/ladder-0050'
+
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "-Version 要寫成 x.y.z（不帶 v）：$Version" }
+$key = Join-Path $root 'keys\update-signing.key'
+if (-not (Test-Path -LiteralPath $key)) { throw "找不到發行私鑰 $key（從備份還原，不要重產：重產的鑰匙已安裝的程式不認）" }
+if (-not (Test-Path -LiteralPath (Join-Path $root 'signing\keystore.properties'))) {
+  throw '沒有 signing\keystore.properties：release APK 會退到 debug 金鑰簽，手機上的舊版無法升級安裝'
+}
+$notesPath = (Resolve-Path -LiteralPath $Notes).Path
+
+# 兩個平台的版本號要跟 -Version 一樣；versionCode 要比發佈過的每一版都大
+$cargoToml = Get-Content -LiteralPath (Join-Path $desktop 'Cargo.toml') -Raw -Encoding UTF8
+$cargoVersion = [regex]::Match($cargoToml, '(?ms)^\[workspace\.package\][^\[]*?^\s*version\s*=\s*"(?<v>[^"]+)"').Groups['v'].Value
+$gradle = Get-Content -LiteralPath (Join-Path $android 'app\build.gradle.kts') -Raw -Encoding UTF8
+$versionName = [regex]::Match($gradle, 'versionName\s*=\s*"(?<v>[^"]+)"').Groups['v'].Value
+$versionCodeText = [regex]::Match($gradle, 'versionCode\s*=\s*(?<c>\d+)').Groups['c'].Value
+if (-not $versionCodeText) { throw '讀不到 android\app\build.gradle.kts 的 versionCode' }
+$versionCode = [int]$versionCodeText
+$mismatch = @()
+if ($cargoVersion -ne $Version) { $mismatch += "desktop\Cargo.toml [workspace.package] version = $cargoVersion" }
+if ($versionName -ne $Version) { $mismatch += "android\app\build.gradle.kts versionName = $versionName" }
+if ($mismatch) { throw "版本號跟 -Version $Version 不一致，先改成一樣：`n  $($mismatch -join "`n  ")" }
+
+$released = Join-Path $root 'release-notes\released.tsv'
+$history = @(if (Test-Path -LiteralPath $released) { Import-Csv -LiteralPath $released -Delimiter "`t" -Encoding UTF8 })
+foreach ($h in $history) {
+  if ([version]$h.version -ge [version]$Version) { throw "v$($h.version) 已經發佈過（$($h.date)），新版本號要比它大" }
+  if ([int]$h.versionCode -ge $versionCode) { throw "versionCode $versionCode 不比已發佈的 v$($h.version)（versionCode $($h.versionCode)）大：Android 不讓它覆蓋安裝" }
+}
+
+$setup = Join-Path $dist "Ladder0050-Setup-$Version.exe"
+$apk = Join-Path $dist "ladder-0050-$Version.apk"
+New-Item -ItemType Directory -Force -Path $dist | Out-Null
+
+if (-not $SkipBuild) {
+  if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
+  if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk" }
+  Push-Location $android
+  try {
+    Invoke-Native { .\gradlew.bat :app:assembleRelease }
+    $code = $LASTEXITCODE
+    Invoke-Native { .\gradlew.bat --stop } | Out-Null
+    if ($code) { throw "gradlew assembleRelease 失敗（exit $code）" }
+  } finally { Pop-Location }
+  # 中文路徑下 build 目錄在 %USERPROFILE%\.ladder-build（android\build.gradle.kts）
+  $apkDir = if ($android -match '[^\x00-\x7f]') { Join-Path $env:USERPROFILE '.ladder-build\app\outputs\apk\release' } else { Join-Path $android 'app\build\outputs\apk\release' }
+  $meta = (Get-Content -LiteralPath (Join-Path $apkDir 'output-metadata.json') -Raw -Encoding UTF8 | ConvertFrom-Json).elements[0]
+  if ($meta.versionName -ne $Version -or [int]$meta.versionCode -ne $versionCode) {
+    throw "編出來的 APK 是 $($meta.versionName)（versionCode $($meta.versionCode)），不是 $Version（$versionCode）"
+  }
+  Copy-Item -LiteralPath (Join-Path $apkDir $meta.outputFile) -Destination $apk -Force
+
+  Invoke-Native { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build-installer.ps1') -Release }
+  if ($LASTEXITCODE) { throw "build-installer 失敗（exit $LASTEXITCODE）" }
+}
+foreach ($f in $setup, $apk) { if (-not (Test-Path -LiteralPath $f)) { throw "沒有 $f" } }
+
+Push-Location $desktop
+try {
+  Invoke-Native { cargo build --offline --release -p ladder-admin }
+  if ($LASTEXITCODE) { throw 'ladder-admin 編譯失敗' }
+} finally { Pop-Location }
+$admin = Join-Path $desktop 'target\release\ladder-admin.exe'
+
+$manifest = Join-Path $dist 'update.json'
+$sig = Join-Path $dist 'update.sig'
+Invoke-Native { & $admin manifest --version $Version --windows $setup --android $apk --notes $notesPath --out $manifest }
+if ($LASTEXITCODE) { throw '產生 update.json 失敗' }
+Invoke-Native { & $admin sign $manifest --key $key --out $sig }
+if ($LASTEXITCODE) { throw '簽章失敗' }
+Invoke-Native { & $admin verify $manifest $sig }
+if ($LASTEXITCODE) { throw '用程式內建公鑰驗不過：update.rs 的 PUBLIC_KEY 跟 keys\update-signing.key 不是同一對' }
+
+# update.json 裡的大小與 SHA-256 是 ladder-admin 算的；這裡用 Get-FileHash 再算一次對照
+$m = Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
+foreach ($pair in @(@($setup, $m.windows), @($apk, $m.android))) {
+  $file, $info = $pair
+  $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower()
+  $size = (Get-Item -LiteralPath $file).Length
+  if ($hash -ne $info.sha256 -or $size -ne [long]$info.size) { throw "$(Split-Path -Leaf $file) 的大小或 SHA-256 跟 update.json 對不起來" }
+}
+
+$notesJson = Get-Content -LiteralPath $notesPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$body = @("## 0050 加減碼 $Version", '', $notesJson.'zh-TW', '', '| 檔案 | SHA-256 |', '|---|---|',
+  "| $(Split-Path -Leaf $setup) | $($m.windows.sha256) |", "| $(Split-Path -Leaf $apk) | $($m.android.sha256) |") -join "`n"
+$bodyFile = Join-Path $dist 'release-body.md'
+[IO.File]::WriteAllText($bodyFile, $body, (New-Object Text.UTF8Encoding $false))
+
+Write-Host "要上傳到 $repo 的 v$Version："
+foreach ($f in $setup, $apk, $manifest, $sig) {
+  Write-Host ("  {0}  {1:N0} bytes  sha256 {2}" -f (Split-Path -Leaf $f), (Get-Item -LiteralPath $f).Length, (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLower())
+}
+if (-not $Publish) { Write-Host '（沒加 -Publish，沒有上傳）'; exit 0 }
+
+if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw '找不到 gh（GitHub CLI）' }
+Invoke-Native { gh release create "v$Version" $setup $apk $manifest $sig --repo $repo --title "0050 加減碼 $Version" --notes-file $bodyFile }
+if ($LASTEXITCODE) { throw "gh release create 失敗（exit $LASTEXITCODE）" }
+if (-not (Test-Path -LiteralPath $released)) {
+  [IO.File]::WriteAllText($released, "version`tversionCode`tdate`n", (New-Object Text.UTF8Encoding $false))
+}
+[IO.File]::AppendAllText($released, "$Version`t$versionCode`t$(Get-Date -Format yyyy-MM-dd)`n", (New-Object Text.UTF8Encoding $false))
+gh release view "v$Version" --repo $repo --json tagName,assets --jq '.tagName, .assets[].name'  # jq 字串不能含雙引號：PS 5.1 傳給外部指令時會拆成兩個參數

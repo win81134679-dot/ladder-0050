@@ -1,0 +1,34 @@
+package app.ladder
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import app.ladder.ui.LadderAppTheme
+import app.ladder.ui.LadderRoot
+
+class MainActivity : ComponentActivity() {
+  private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    val model = (application as LadderApp).uiModel
+    if (savedInstanceState == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+      askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    setContent { LadderAppTheme { LadderRoot(model) } }
+  }
+
+  override fun onResume() {
+    super.onResume()
+    (application as LadderApp).uiModel.refreshQuote()
+  }
+}

@@ -1,0 +1,1109 @@
+{
+ "params": {
+  "fam": 1,
+  "x": 0.05,
+  "y": 0.2,
+  "b": 0.2,
+  "u": 0.1,
+  "w0": 1.0,
+  "gd": 2,
+  "floor": 0.3,
+  "sz": "cap",
+  "e0": 50000.0,
+  "fee_buy": 0.001425,
+  "fee_sell": 0.002425,
+  "rate_year": 0.01,
+  "start": "2008-01-02"
+ },
+ "derived_note": "bear=close<SMA200 且 SMA200<20 天前；crash=close/20 日高 −1 ≤ −15%；wk=上一週（W-FRI）為止 52 週收盤均線",
+ "fills": [
+  {
+   "date": "2008-01-07",
+   "action": "加碼",
+   "signal_close": 61.87,
+   "amount": 10000,
+   "bar": 3
+  },
+  {
+   "date": "2008-05-26",
+   "action": "保護：降持股",
+   "signal_close": 67.57,
+   "amount": -35121,
+   "bar": 94
+  },
+  {
+   "date": "2008-05-27",
+   "action": "保護結束：買回",
+   "signal_close": 68.23,
+   "amount": 35037,
+   "bar": 95
+  },
+  {
+   "date": "2008-05-28",
+   "action": "保護：降持股",
+   "signal_close": 67.68,
+   "amount": -34849,
+   "bar": 96
+  },
+  {
+   "date": "2008-05-29",
+   "action": "保護結束：買回",
+   "signal_close": 68.34,
+   "amount": 34766,
+   "bar": 97
+  },
+  {
+   "date": "2008-06-03",
+   "action": "保護：降持股",
+   "signal_close": 67.57,
+   "amount": -34663,
+   "bar": 100
+  },
+  {
+   "date": "2008-06-05",
+   "action": "保護結束：買回",
+   "signal_close": 68.78,
+   "amount": 34581,
+   "bar": 102
+  },
+  {
+   "date": "2008-06-09",
+   "action": "保護：降持股",
+   "signal_close": 67.08,
+   "amount": -33745,
+   "bar": 104
+  },
+  {
+   "date": "2009-04-10",
+   "action": "保護結束：買回",
+   "signal_close": 46.46,
+   "amount": 33942,
+   "bar": 313
+  },
+  {
+   "date": "2009-05-27",
+   "action": "減碼",
+   "signal_close": 55.79,
+   "amount": -5000,
+   "bar": 345
+  },
+  {
+   "date": "2009-06-09",
+   "action": "加碼",
+   "signal_close": 51.67,
+   "amount": 10000,
+   "bar": 353
+  },
+  {
+   "date": "2009-10-01",
+   "action": "減碼",
+   "signal_close": 62.36,
+   "amount": -5000,
+   "bar": 434
+  },
+  {
+   "date": "2010-05-21",
+   "action": "加碼",
+   "signal_close": 58.93,
+   "amount": 10000,
+   "bar": 592
+  },
+  {
+   "date": "2010-07-21",
+   "action": "保護：降持股",
+   "signal_close": 62.66,
+   "amount": -41739,
+   "bar": 634
+  },
+  {
+   "date": "2010-07-23",
+   "action": "保護結束：買回",
+   "signal_close": 63.6,
+   "amount": 41641,
+   "bar": 636
+  },
+  {
+   "date": "2011-01-19",
+   "action": "減碼",
+   "signal_close": 76.44,
+   "amount": -5000,
+   "bar": 763
+  },
+  {
+   "date": "2011-02-11",
+   "action": "加碼",
+   "signal_close": 72.56,
+   "amount": 10000,
+   "bar": 774
+  },
+  {
+   "date": "2011-08-05",
+   "action": "加碼",
+   "signal_close": 67.08,
+   "amount": 10000,
+   "bar": 894
+  },
+  {
+   "date": "2011-08-19",
+   "action": "加碼",
+   "signal_close": 62.95,
+   "amount": 10000,
+   "bar": 904
+  },
+  {
+   "date": "2011-08-24",
+   "action": "保護：降持股",
+   "signal_close": 64.8,
+   "amount": -42741,
+   "bar": 907
+  },
+  {
+   "date": "2012-02-04",
+   "action": "保護結束：買回",
+   "signal_close": 68.59,
+   "amount": 42821,
+   "bar": 1016
+  },
+  {
+   "date": "2012-02-06",
+   "action": "保護：降持股",
+   "signal_close": 68.01,
+   "amount": -43577,
+   "bar": 1017
+  },
+  {
+   "date": "2012-02-08",
+   "action": "保護結束：買回",
+   "signal_close": 69.61,
+   "amount": 43474,
+   "bar": 1019
+  },
+  {
+   "date": "2012-04-20",
+   "action": "保護：降持股",
+   "signal_close": 66.93,
+   "amount": -42353,
+   "bar": 1069
+  },
+  {
+   "date": "2012-04-24",
+   "action": "保護結束：買回",
+   "signal_close": 66.99,
+   "amount": 42254,
+   "bar": 1071
+  },
+  {
+   "date": "2012-04-26",
+   "action": "保護：降持股",
+   "signal_close": 66.86,
+   "amount": -42033,
+   "bar": 1073
+  },
+  {
+   "date": "2012-05-02",
+   "action": "保護結束：買回",
+   "signal_close": 68.2,
+   "amount": 41936,
+   "bar": 1076
+  },
+  {
+   "date": "2012-05-07",
+   "action": "保護：降持股",
+   "signal_close": 66.54,
+   "amount": -41369,
+   "bar": 1079
+  },
+  {
+   "date": "2012-07-04",
+   "action": "保護結束：買回",
+   "signal_close": 65.71,
+   "amount": 41337,
+   "bar": 1121
+  },
+  {
+   "date": "2012-07-05",
+   "action": "保護：降持股",
+   "signal_close": 65.58,
+   "amount": -41125,
+   "bar": 1122
+  },
+  {
+   "date": "2012-07-26",
+   "action": "保護結束：買回",
+   "signal_close": 62.57,
+   "amount": 41049,
+   "bar": 1137
+  },
+  {
+   "date": "2013-05-06",
+   "action": "減碼",
+   "signal_close": 75.38,
+   "amount": -5000,
+   "bar": 1326
+  },
+  {
+   "date": "2013-06-21",
+   "action": "加碼",
+   "signal_close": 71.01,
+   "amount": 10000,
+   "bar": 1359
+  },
+  {
+   "date": "2014-05-26",
+   "action": "減碼",
+   "signal_close": 85.49,
+   "amount": -5000,
+   "bar": 1587
+  },
+  {
+   "date": "2015-08-24",
+   "action": "加碼",
+   "signal_close": 79.87,
+   "amount": 10000,
+   "bar": 1895
+  },
+  {
+   "date": "2015-08-25",
+   "action": "保護：降持股",
+   "signal_close": 83.34,
+   "amount": -54088,
+   "bar": 1896
+  },
+  {
+   "date": "2015-11-04",
+   "action": "保護結束：買回",
+   "signal_close": 93.9,
+   "amount": 54059,
+   "bar": 1944
+  },
+  {
+   "date": "2015-11-11",
+   "action": "保護：降持股",
+   "signal_close": 89.03,
+   "amount": -52629,
+   "bar": 1949
+  },
+  {
+   "date": "2016-03-03",
+   "action": "保護結束：買回",
+   "signal_close": 90.18,
+   "amount": 52653,
+   "bar": 2022
+  },
+  {
+   "date": "2016-04-07",
+   "action": "保護：降持股",
+   "signal_close": 89.03,
+   "amount": -52184,
+   "bar": 2045
+  },
+  {
+   "date": "2016-04-08",
+   "action": "保護結束：買回",
+   "signal_close": 89.89,
+   "amount": 52060,
+   "bar": 2046
+  },
+  {
+   "date": "2016-04-29",
+   "action": "保護：降持股",
+   "signal_close": 88.24,
+   "amount": -51178,
+   "bar": 2061
+  },
+  {
+   "date": "2016-05-23",
+   "action": "保護結束：買回",
+   "signal_close": 88.82,
+   "amount": 51084,
+   "bar": 2076
+  },
+  {
+   "date": "2016-05-24",
+   "action": "保護：降持股",
+   "signal_close": 87.88,
+   "amount": -50767,
+   "bar": 2077
+  },
+  {
+   "date": "2016-05-25",
+   "action": "保護結束：買回",
+   "signal_close": 88.82,
+   "amount": 50646,
+   "bar": 2078
+  },
+  {
+   "date": "2017-02-09",
+   "action": "減碼",
+   "signal_close": 106.89,
+   "amount": -5000,
+   "bar": 2251
+  },
+  {
+   "date": "2018-01-18",
+   "action": "減碼",
+   "signal_close": 129.23,
+   "amount": -5000,
+   "bar": 2488
+  },
+  {
+   "date": "2018-02-06",
+   "action": "加碼",
+   "signal_close": 122.34,
+   "amount": 10000,
+   "bar": 2501
+  },
+  {
+   "date": "2018-11-01",
+   "action": "保護：降持股",
+   "signal_close": 121.43,
+   "amount": -69250,
+   "bar": 2680
+  },
+  {
+   "date": "2019-03-18",
+   "action": "保護結束：買回",
+   "signal_close": 124.71,
+   "amount": 69348,
+   "bar": 2767
+  },
+  {
+   "date": "2019-05-28",
+   "action": "保護：降持股",
+   "signal_close": 123.12,
+   "amount": -68926,
+   "bar": 2815
+  },
+  {
+   "date": "2019-05-31",
+   "action": "保護結束：買回",
+   "signal_close": 125.27,
+   "amount": 68767,
+   "bar": 2818
+  },
+  {
+   "date": "2019-06-06",
+   "action": "保護：降持股",
+   "signal_close": 124.07,
+   "amount": -68218,
+   "bar": 2822
+  },
+  {
+   "date": "2019-06-10",
+   "action": "保護結束：買回",
+   "signal_close": 126.23,
+   "amount": 68056,
+   "bar": 2823
+  },
+  {
+   "date": "2019-12-12",
+   "action": "減碼",
+   "signal_close": 154.36,
+   "amount": -5000,
+   "bar": 2951
+  },
+  {
+   "date": "2020-03-02",
+   "action": "加碼",
+   "signal_close": 145.24,
+   "amount": 10000,
+   "bar": 2999
+  },
+  {
+   "date": "2020-03-12",
+   "action": "加碼",
+   "signal_close": 136.6,
+   "amount": 10000,
+   "bar": 3007
+  },
+  {
+   "date": "2020-03-16",
+   "action": "加碼",
+   "signal_close": 128.53,
+   "amount": 10000,
+   "bar": 3009
+  },
+  {
+   "date": "2020-03-18",
+   "action": "加碼",
+   "signal_close": 121.05,
+   "amount": 10000,
+   "bar": 3011
+  },
+  {
+   "date": "2020-03-19",
+   "action": "加碼",
+   "signal_close": 113.98,
+   "amount": 10000,
+   "bar": 3012
+  },
+  {
+   "date": "2020-04-17",
+   "action": "減碼",
+   "signal_close": 138.43,
+   "amount": -5000,
+   "bar": 3031
+  },
+  {
+   "date": "2020-07-27",
+   "action": "減碼",
+   "signal_close": 173.01,
+   "amount": -5000,
+   "bar": 3099
+  },
+  {
+   "date": "2021-01-04",
+   "action": "減碼",
+   "signal_close": 208.27,
+   "amount": -5000,
+   "bar": 3210
+  },
+  {
+   "date": "2021-12-29",
+   "action": "減碼",
+   "signal_close": 250.41,
+   "amount": -5000,
+   "bar": 3452
+  },
+  {
+   "date": "2022-03-07",
+   "action": "加碼",
+   "signal_close": 234.95,
+   "amount": 10000,
+   "bar": 3491
+  },
+  {
+   "date": "2022-04-26",
+   "action": "保護：降持股",
+   "signal_close": 226.62,
+   "amount": -110582,
+   "bar": 3525
+  },
+  {
+   "date": "2023-01-10",
+   "action": "保護結束：買回",
+   "signal_close": 207.06,
+   "amount": 121371,
+   "bar": 3705
+  },
+  {
+   "date": "2023-12-27",
+   "action": "減碼",
+   "signal_close": 250.84,
+   "amount": -5000,
+   "bar": 3936
+  },
+  {
+   "date": "2024-04-02",
+   "action": "減碼",
+   "signal_close": 301.89,
+   "amount": -5000,
+   "bar": 3996
+  },
+  {
+   "date": "2024-04-19",
+   "action": "加碼",
+   "signal_close": 285.34,
+   "amount": 10000,
+   "bar": 4007
+  },
+  {
+   "date": "2024-06-18",
+   "action": "減碼",
+   "signal_close": 346.04,
+   "amount": -5000,
+   "bar": 4047
+  },
+  {
+   "date": "2024-08-05",
+   "action": "加碼",
+   "signal_close": 301.72,
+   "amount": 10000,
+   "bar": 4079
+  },
+  {
+   "date": "2024-10-11",
+   "action": "減碼",
+   "signal_close": 365.2,
+   "amount": -5000,
+   "bar": 4124
+  },
+  {
+   "date": "2025-03-28",
+   "action": "加碼",
+   "signal_close": 345.29,
+   "amount": 10000,
+   "bar": 4234
+  },
+  {
+   "date": "2025-04-07",
+   "action": "加碼",
+   "signal_close": 305.21,
+   "amount": 10000,
+   "bar": 4238
+  },
+  {
+   "date": "2025-04-09",
+   "action": "加碼",
+   "signal_close": 281.71,
+   "amount": 10000,
+   "bar": 4240
+  },
+  {
+   "date": "2025-04-21",
+   "action": "保護：降持股",
+   "signal_close": 305.6,
+   "amount": -172036,
+   "bar": 4248
+  },
+  {
+   "date": "2025-06-10",
+   "action": "保護結束：買回",
+   "signal_close": 363.5,
+   "amount": 171849,
+   "bar": 4282
+  },
+  {
+   "date": "2025-09-16",
+   "action": "減碼",
+   "signal_close": 440.39,
+   "amount": -5000,
+   "bar": 4347
+  },
+  {
+   "date": "2026-01-05",
+   "action": "減碼",
+   "signal_close": 539.33,
+   "amount": -5000,
+   "bar": 4420
+  },
+  {
+   "date": "2026-04-14",
+   "action": "減碼",
+   "signal_close": 653.97,
+   "amount": -5000,
+   "bar": 4481
+  },
+  {
+   "date": "2026-05-25",
+   "action": "減碼",
+   "signal_close": 793.27,
+   "amount": -5000,
+   "bar": 4509
+  },
+  {
+   "date": "2026-07-29",
+   "action": "加碼",
+   "signal_close": 741.88,
+   "amount": 10000,
+   "bar": 4554
+  },
+  {
+   "date": "2026-09-23",
+   "action": "減碼",
+   "signal_close": 890.34,
+   "amount": -5000,
+   "bar": 4594
+  },
+  {
+   "date": "2026-10-27",
+   "action": "加碼",
+   "signal_close": 844.02,
+   "amount": 10000,
+   "bar": 4613
+  },
+  {
+   "date": "2026-11-03",
+   "action": "加碼",
+   "signal_close": 796.51,
+   "amount": 10000,
+   "bar": 4618
+  },
+  {
+   "date": "2026-11-06",
+   "action": "加碼",
+   "signal_close": 732.38,
+   "amount": 10000,
+   "bar": 4621
+  },
+  {
+   "date": "2026-11-20",
+   "action": "加碼",
+   "signal_close": 668.64,
+   "amount": 10000,
+   "bar": 4631
+  }
+ ],
+ "samples": [
+  {
+   "bar": 0,
+   "equity": 48951.352,
+   "weight": 1.0
+  },
+  {
+   "bar": 50,
+   "equity": 50132.3746,
+   "weight": 1.0
+  },
+  {
+   "bar": 100,
+   "equity": 49518.0295,
+   "weight": 1.0
+  },
+  {
+   "bar": 150,
+   "equity": 46740.0288,
+   "weight": 0.2784639615
+  },
+  {
+   "bar": 200,
+   "equity": 41849.807,
+   "weight": 0.1925587012
+  },
+  {
+   "bar": 250,
+   "equity": 42375.0809,
+   "weight": 0.200991694
+  },
+  {
+   "bar": 300,
+   "equity": 43256.8169,
+   "weight": 0.2157316455
+  },
+  {
+   "bar": 350,
+   "equity": 51182.1645,
+   "weight": 0.9025273767
+  },
+  {
+   "bar": 400,
+   "equity": 54696.5795,
+   "weight": 1.0
+  },
+  {
+   "bar": 450,
+   "equity": 59664.5033,
+   "weight": 0.9163484669
+  },
+  {
+   "bar": 500,
+   "equity": 63011.2455,
+   "weight": 0.9206349516
+  },
+  {
+   "bar": 550,
+   "equity": 59786.9227,
+   "weight": 0.9161894743
+  },
+  {
+   "bar": 600,
+   "equity": 55287.7662,
+   "weight": 1.0
+  },
+  {
+   "bar": 650,
+   "equity": 60352.4987,
+   "weight": 1.0
+  },
+  {
+   "bar": 700,
+   "equity": 63523.0908,
+   "weight": 1.0
+  },
+  {
+   "bar": 750,
+   "equity": 71044.0396,
+   "weight": 1.0
+  },
+  {
+   "bar": 800,
+   "equity": 67791.2359,
+   "weight": 1.0
+  },
+  {
+   "bar": 850,
+   "equity": 72202.3095,
+   "weight": 1.0
+  },
+  {
+   "bar": 900,
+   "equity": 63380.1623,
+   "weight": 1.0
+  },
+  {
+   "bar": 950,
+   "equity": 62052.2504,
+   "weight": 0.3117124938
+  },
+  {
+   "bar": 1000,
+   "equity": 61339.2183,
+   "weight": 0.3023355387
+  },
+  {
+   "bar": 1050,
+   "equity": 64087.6938,
+   "weight": 1.0
+  },
+  {
+   "bar": 1100,
+   "equity": 57865.7167,
+   "weight": 0.2862249653
+  },
+  {
+   "bar": 1150,
+   "equity": 62280.5066,
+   "weight": 1.0
+  },
+  {
+   "bar": 1200,
+   "equity": 61435.3097,
+   "weight": 1.0
+  },
+  {
+   "bar": 1250,
+   "equity": 66301.4729,
+   "weight": 1.0
+  },
+  {
+   "bar": 1300,
+   "equity": 66362.2999,
+   "weight": 1.0
+  },
+  {
+   "bar": 1350,
+   "equity": 68254.4075,
+   "weight": 0.9268530168
+  },
+  {
+   "bar": 1400,
+   "equity": 67335.6016,
+   "weight": 1.0
+  },
+  {
+   "bar": 1450,
+   "equity": 72422.9796,
+   "weight": 1.0
+  },
+  {
+   "bar": 1500,
+   "equity": 71985.1896,
+   "weight": 1.0
+  },
+  {
+   "bar": 1550,
+   "equity": 75800.217,
+   "weight": 1.0
+  },
+  {
+   "bar": 1600,
+   "equity": 79792.4044,
+   "weight": 0.9374572552
+  },
+  {
+   "bar": 1650,
+   "equity": 85425.594,
+   "weight": 0.9414660412
+  },
+  {
+   "bar": 1700,
+   "equity": 83618.2259,
+   "weight": 0.9400826812
+  },
+  {
+   "bar": 1750,
+   "equity": 83988.1639,
+   "weight": 0.9402287074
+  },
+  {
+   "bar": 1800,
+   "equity": 87838.4778,
+   "weight": 0.94273578
+  },
+  {
+   "bar": 1850,
+   "equity": 87128.3445,
+   "weight": 0.9421549629
+  },
+  {
+   "bar": 1900,
+   "equity": 77371.283,
+   "weight": 0.3025169309
+  },
+  {
+   "bar": 1950,
+   "equity": 75137.7263,
+   "weight": 0.3012341643
+  },
+  {
+   "bar": 2000,
+   "equity": 73168.9698,
+   "weight": 0.2810144083
+  },
+  {
+   "bar": 2050,
+   "equity": 76255.964,
+   "weight": 1.0
+  },
+  {
+   "bar": 2100,
+   "equity": 74909.848,
+   "weight": 1.0
+  },
+  {
+   "bar": 2150,
+   "equity": 84280.5604,
+   "weight": 1.0
+  },
+  {
+   "bar": 2200,
+   "equity": 83864.2132,
+   "weight": 1.0
+  },
+  {
+   "bar": 2250,
+   "equity": 87377.6616,
+   "weight": 1.0
+  },
+  {
+   "bar": 2300,
+   "equity": 89581.5403,
+   "weight": 0.9442124483
+  },
+  {
+   "bar": 2350,
+   "equity": 97745.4755,
+   "weight": 0.9487709172
+  },
+  {
+   "bar": 2400,
+   "equity": 100348.2926,
+   "weight": 0.9500010744
+  },
+  {
+   "bar": 2450,
+   "equity": 103659.4632,
+   "weight": 0.951502526
+  },
+  {
+   "bar": 2500,
+   "equity": 104396.1533,
+   "weight": 0.9039486068
+  },
+  {
+   "bar": 2550,
+   "equity": 99151.6629,
+   "weight": 0.9997191601
+  },
+  {
+   "bar": 2600,
+   "equity": 103219.2988,
+   "weight": 0.9997296943
+  },
+  {
+   "bar": 2650,
+   "equity": 107802.6922,
+   "weight": 0.9997406752
+  },
+  {
+   "bar": 2700,
+   "equity": 98344.1432,
+   "weight": 0.2967066867
+  },
+  {
+   "bar": 2750,
+   "equity": 98780.1189,
+   "weight": 0.2984270108
+  },
+  {
+   "bar": 2800,
+   "equity": 106192.4422,
+   "weight": 1.0
+  },
+  {
+   "bar": 2850,
+   "equity": 103081.2854,
+   "weight": 1.0
+  },
+  {
+   "bar": 2900,
+   "equity": 106221.2747,
+   "weight": 1.0
+  },
+  {
+   "bar": 2950,
+   "equity": 117709.7459,
+   "weight": 1.0
+  },
+  {
+   "bar": 3000,
+   "equity": 115106.7783,
+   "weight": 1.0
+  },
+  {
+   "bar": 3050,
+   "equity": 108891.2862,
+   "weight": 0.9541596155
+  },
+  {
+   "bar": 3100,
+   "equity": 134464.5244,
+   "weight": 0.9257086212
+  },
+  {
+   "bar": 3150,
+   "equity": 137608.1552,
+   "weight": 0.9272623306
+  },
+  {
+   "bar": 3200,
+   "equity": 152045.8859,
+   "weight": 0.934039142
+  },
+  {
+   "bar": 3250,
+   "equity": 174872.3533,
+   "weight": 0.9139677847
+  },
+  {
+   "bar": 3300,
+   "equity": 174546.1212,
+   "weight": 0.9136366513
+  },
+  {
+   "bar": 3350,
+   "equity": 180753.232,
+   "weight": 0.9164375779
+  },
+  {
+   "bar": 3400,
+   "equity": 176738.5083,
+   "weight": 0.9143705171
+  },
+  {
+   "bar": 3450,
+   "equity": 186641.9328,
+   "weight": 0.9187538671
+  },
+  {
+   "bar": 3500,
+   "equity": 181136.6427,
+   "weight": 0.9437569031
+  },
+  {
+   "bar": 3550,
+   "equity": 170395.9268,
+   "weight": 0.29205601
+  },
+  {
+   "bar": 3600,
+   "equity": 167860.1593,
+   "weight": 0.2799413156
+  },
+  {
+   "bar": 3650,
+   "equity": 159702.8819,
+   "weight": 0.2416665975
+  },
+  {
+   "bar": 3700,
+   "equity": 164698.0748,
+   "weight": 0.2632132079
+  },
+  {
+   "bar": 3750,
+   "equity": 176099.4561,
+   "weight": 1.0
+  },
+  {
+   "bar": 3800,
+   "equity": 188677.9887,
+   "weight": 1.0
+  },
+  {
+   "bar": 3850,
+   "equity": 188465.5096,
+   "weight": 1.0
+  },
+  {
+   "bar": 3900,
+   "equity": 187723.5195,
+   "weight": 1.0
+  },
+  {
+   "bar": 3950,
+   "equity": 193730.5914,
+   "weight": 0.9742393135
+  },
+  {
+   "bar": 4000,
+   "equity": 246237.8094,
+   "weight": 0.9594328811
+  },
+  {
+   "bar": 4050,
+   "equity": 285748.9108,
+   "weight": 0.9825424851
+  },
+  {
+   "bar": 4100,
+   "equity": 274769.1792,
+   "weight": 1.0
+  },
+  {
+   "bar": 4150,
+   "equity": 293376.346,
+   "weight": 0.9829809105
+  },
+  {
+   "bar": 4200,
+   "equity": 306952.9484,
+   "weight": 0.983701523
+  },
+  {
+   "bar": 4250,
+   "equity": 246160.1207,
+   "weight": 0.3027624931
+  },
+  {
+   "bar": 4300,
+   "equity": 270097.2162,
+   "weight": 1.0
+  },
+  {
+   "bar": 4350,
+   "equity": 312347.1293,
+   "weight": 0.9840290964
+  },
+  {
+   "bar": 4400,
+   "equity": 340396.7254,
+   "weight": 0.9853161801
+  },
+  {
+   "bar": 4450,
+   "equity": 447565.2746,
+   "weight": 0.9776524464
+  },
+  {
+   "bar": 4500,
+   "equity": 531795.4733,
+   "weight": 0.9717685195
+  },
+  {
+   "bar": 4550,
+   "equity": 572668.5363,
+   "weight": 0.9650076817
+  },
+  {
+   "bar": 4600,
+   "equity": 638991.593,
+   "weight": 0.976448081
+  }
+ ],
+ "final": {
+  "equity": 510328.1352,
+  "weight": 1.0,
+  "bars": 4637
+ }
+}

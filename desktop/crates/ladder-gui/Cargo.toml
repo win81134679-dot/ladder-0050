@@ -1,0 +1,24 @@
+[package]
+name = "ladder-gui"
+edition.workspace = true
+version.workspace = true
+
+[[bin]]
+name = "ladder-gui"
+path = "src/main.rs"
+
+[dependencies]
+ladder-core.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+eframe = { version = "0.37.0", default-features = false, features = ["glow", "default_fonts"] }
+# eframe 在桌面上本來就帶 image（png），這裡只是直接用它，不多編任何東西。
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+rfd = "0.18.0"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[build-dependencies]
+winresource = "0.1.34"

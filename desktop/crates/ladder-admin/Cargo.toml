@@ -1,0 +1,18 @@
+[package]
+name = "ladder-admin"
+edition.workspace = true
+version.workspace = true
+publish = false
+
+[[bin]]
+name = "ladder-admin"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+clap.workspace = true
+ladder-core.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

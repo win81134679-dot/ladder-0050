@@ -1,0 +1,3892 @@
+{
+ "params": {
+  "fam": 1,
+  "x": 0.1,
+  "y": 0.2,
+  "b": 0.5,
+  "u": 0.2,
+  "w0": 0.5,
+  "gd": 1,
+  "sz": "pos",
+  "e0": 50000.0,
+  "fee_buy": 0.001425,
+  "fee_sell": 0.002425,
+  "rate_year": 0.01,
+  "start": "2008-01-02",
+  "contribution": {
+   "amount": 10000.0,
+   "day_of_month": 1,
+   "policy": "KEEP_WEIGHT"
+  }
+ },
+ "derived_note": "同 ladder_default；入金日＝每月 day_of_month 號起第一個交易日（該月沒有就用最後一個交易日），只在起點之後、最後一根之前；收盤判斷完加減碼訊號後 cash+=amount（DEPOSIT）；KEEP_WEIGHT 的 CONTRIB_BUY＝amount×入金前持股比例（總資產 0 時用 w0），隔天開盤在加減碼成交之後買；ALL_CASH 沒有 CONTRIB_BUY",
+ "fills": [
+  {
+   "date": "2008-01-22",
+   "action": "加碼",
+   "signal_close": 58.9,
+   "amount": 12507,
+   "bar": 14
+  },
+  {
+   "date": "2008-02-01",
+   "action": "DEPOSIT",
+   "signal_close": 61.87,
+   "amount": 10000,
+   "bar": 22
+  },
+  {
+   "date": "2008-02-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 61.87,
+   "amount": 7412,
+   "bar": 22
+  },
+  {
+   "date": "2008-03-03",
+   "action": "DEPOSIT",
+   "signal_close": 64.88,
+   "amount": 10000,
+   "bar": 36
+  },
+  {
+   "date": "2008-03-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 64.88,
+   "amount": 7508,
+   "bar": 36
+  },
+  {
+   "date": "2008-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 65.87,
+   "amount": 10000,
+   "bar": 57
+  },
+  {
+   "date": "2008-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 65.87,
+   "amount": 7534,
+   "bar": 57
+  },
+  {
+   "date": "2008-04-17",
+   "action": "減碼",
+   "signal_close": 70.92,
+   "amount": -13180,
+   "bar": 68
+  },
+  {
+   "date": "2008-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 70.42,
+   "amount": 10000,
+   "bar": 78
+  },
+  {
+   "date": "2008-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 70.42,
+   "amount": 6115,
+   "bar": 78
+  },
+  {
+   "date": "2008-06-02",
+   "action": "DEPOSIT",
+   "signal_close": 68.67,
+   "amount": 10000,
+   "bar": 99
+  },
+  {
+   "date": "2008-06-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 68.67,
+   "amount": 6053,
+   "bar": 99
+  },
+  {
+   "date": "2008-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 60.22,
+   "amount": 10000,
+   "bar": 120
+  },
+  {
+   "date": "2008-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 60.22,
+   "amount": 5735,
+   "bar": 120
+  },
+  {
+   "date": "2008-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 57.48,
+   "amount": 10000,
+   "bar": 142
+  },
+  {
+   "date": "2008-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 57.48,
+   "amount": 5618,
+   "bar": 142
+  },
+  {
+   "date": "2008-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 56.44,
+   "amount": 10000,
+   "bar": 163
+  },
+  {
+   "date": "2008-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 56.44,
+   "amount": 5572,
+   "bar": 163
+  },
+  {
+   "date": "2008-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 50.02,
+   "amount": 10000,
+   "bar": 184
+  },
+  {
+   "date": "2008-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 50.02,
+   "amount": 5270,
+   "bar": 184
+  },
+  {
+   "date": "2008-11-03",
+   "action": "DEPOSIT",
+   "signal_close": 42.65,
+   "amount": 10000,
+   "bar": 206
+  },
+  {
+   "date": "2008-11-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 42.65,
+   "amount": 4871,
+   "bar": 206
+  },
+  {
+   "date": "2008-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 37.78,
+   "amount": 10000,
+   "bar": 226
+  },
+  {
+   "date": "2008-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 37.78,
+   "amount": 4568,
+   "bar": 226
+  },
+  {
+   "date": "2009-01-05",
+   "action": "DEPOSIT",
+   "signal_close": 39.75,
+   "amount": 10000,
+   "bar": 249
+  },
+  {
+   "date": "2009-01-05",
+   "action": "CONTRIB_BUY",
+   "signal_close": 39.75,
+   "amount": 4705,
+   "bar": 249
+  },
+  {
+   "date": "2009-02-02",
+   "action": "DEPOSIT",
+   "signal_close": 35.89,
+   "amount": 10000,
+   "bar": 264
+  },
+  {
+   "date": "2009-02-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 35.89,
+   "amount": 4449,
+   "bar": 264
+  },
+  {
+   "date": "2009-03-02",
+   "action": "DEPOSIT",
+   "signal_close": 37.12,
+   "amount": 10000,
+   "bar": 284
+  },
+  {
+   "date": "2009-03-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 37.12,
+   "amount": 4531,
+   "bar": 284
+  },
+  {
+   "date": "2009-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 43.35,
+   "amount": 10000,
+   "bar": 306
+  },
+  {
+   "date": "2009-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 43.35,
+   "amount": 4917,
+   "bar": 306
+  },
+  {
+   "date": "2009-04-10",
+   "action": "加碼",
+   "signal_close": 46.46,
+   "amount": 45706,
+   "bar": 313
+  },
+  {
+   "date": "2009-05-04",
+   "action": "DEPOSIT",
+   "signal_close": 52.42,
+   "amount": 10000,
+   "bar": 328
+  },
+  {
+   "date": "2009-05-04",
+   "action": "CONTRIB_BUY",
+   "signal_close": 52.42,
+   "amount": 7757,
+   "bar": 328
+  },
+  {
+   "date": "2009-05-27",
+   "action": "減碼",
+   "signal_close": 55.79,
+   "amount": -35248,
+   "bar": 345
+  },
+  {
+   "date": "2009-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 55.47,
+   "amount": 10000,
+   "bar": 346
+  },
+  {
+   "date": "2009-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 55.47,
+   "amount": 6277,
+   "bar": 346
+  },
+  {
+   "date": "2009-06-15",
+   "action": "加碼",
+   "signal_close": 50.03,
+   "amount": 43468,
+   "bar": 357
+  },
+  {
+   "date": "2009-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 52.83,
+   "amount": 10000,
+   "bar": 369
+  },
+  {
+   "date": "2009-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 52.83,
+   "amount": 8099,
+   "bar": 369
+  },
+  {
+   "date": "2009-08-03",
+   "action": "DEPOSIT",
+   "signal_close": 57.18,
+   "amount": 10000,
+   "bar": 392
+  },
+  {
+   "date": "2009-08-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 57.18,
+   "amount": 8216,
+   "bar": 392
+  },
+  {
+   "date": "2009-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 58.35,
+   "amount": 10000,
+   "bar": 412
+  },
+  {
+   "date": "2009-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 58.35,
+   "amount": 8244,
+   "bar": 412
+  },
+  {
+   "date": "2009-09-07",
+   "action": "減碼",
+   "signal_close": 60.21,
+   "amount": -47508,
+   "bar": 416
+  },
+  {
+   "date": "2009-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 62.36,
+   "amount": 10000,
+   "bar": 434
+  },
+  {
+   "date": "2009-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 62.36,
+   "amount": 6711,
+   "bar": 434
+  },
+  {
+   "date": "2009-11-02",
+   "action": "DEPOSIT",
+   "signal_close": 60.82,
+   "amount": 10000,
+   "bar": 456
+  },
+  {
+   "date": "2009-11-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 60.82,
+   "amount": 6655,
+   "bar": 456
+  },
+  {
+   "date": "2009-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 63.07,
+   "amount": 10000,
+   "bar": 477
+  },
+  {
+   "date": "2009-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 63.07,
+   "amount": 6733,
+   "bar": 477
+  },
+  {
+   "date": "2010-01-04",
+   "action": "DEPOSIT",
+   "signal_close": 66.92,
+   "amount": 10000,
+   "bar": 500
+  },
+  {
+   "date": "2010-01-04",
+   "action": "CONTRIB_BUY",
+   "signal_close": 66.92,
+   "amount": 6860,
+   "bar": 500
+  },
+  {
+   "date": "2010-02-01",
+   "action": "DEPOSIT",
+   "signal_close": 62.07,
+   "amount": 10000,
+   "bar": 520
+  },
+  {
+   "date": "2010-02-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 62.07,
+   "amount": 6693,
+   "bar": 520
+  },
+  {
+   "date": "2010-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 62.54,
+   "amount": 10000,
+   "bar": 534
+  },
+  {
+   "date": "2010-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 62.54,
+   "amount": 6708,
+   "bar": 534
+  },
+  {
+   "date": "2010-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 64.85,
+   "amount": 10000,
+   "bar": 557
+  },
+  {
+   "date": "2010-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 64.85,
+   "amount": 6785,
+   "bar": 557
+  },
+  {
+   "date": "2010-05-03",
+   "action": "DEPOSIT",
+   "signal_close": 64.49,
+   "amount": 10000,
+   "bar": 578
+  },
+  {
+   "date": "2010-05-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 64.49,
+   "amount": 6772,
+   "bar": 578
+  },
+  {
+   "date": "2010-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 59.02,
+   "amount": 10000,
+   "bar": 599
+  },
+  {
+   "date": "2010-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 59.02,
+   "amount": 6572,
+   "bar": 599
+  },
+  {
+   "date": "2010-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 58.26,
+   "amount": 10000,
+   "bar": 620
+  },
+  {
+   "date": "2010-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 58.26,
+   "amount": 6542,
+   "bar": 620
+  },
+  {
+   "date": "2010-08-02",
+   "action": "DEPOSIT",
+   "signal_close": 65.09,
+   "amount": 10000,
+   "bar": 642
+  },
+  {
+   "date": "2010-08-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 65.09,
+   "amount": 6786,
+   "bar": 642
+  },
+  {
+   "date": "2010-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 63.6,
+   "amount": 10000,
+   "bar": 664
+  },
+  {
+   "date": "2010-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 63.6,
+   "amount": 6733,
+   "bar": 664
+  },
+  {
+   "date": "2010-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 68.4,
+   "amount": 10000,
+   "bar": 685
+  },
+  {
+   "date": "2010-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 68.4,
+   "amount": 6889,
+   "bar": 685
+  },
+  {
+   "date": "2010-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 69.97,
+   "amount": 10000,
+   "bar": 706
+  },
+  {
+   "date": "2010-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 69.97,
+   "amount": 6936,
+   "bar": 706
+  },
+  {
+   "date": "2010-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 71.45,
+   "amount": 10000,
+   "bar": 728
+  },
+  {
+   "date": "2010-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 71.45,
+   "amount": 6978,
+   "bar": 728
+  },
+  {
+   "date": "2010-12-03",
+   "action": "減碼",
+   "signal_close": 72.68,
+   "amount": -68825,
+   "bar": 730
+  },
+  {
+   "date": "2011-01-03",
+   "action": "DEPOSIT",
+   "signal_close": 75.7,
+   "amount": 10000,
+   "bar": 751
+  },
+  {
+   "date": "2011-01-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 75.7,
+   "amount": 5710,
+   "bar": 751
+  },
+  {
+   "date": "2011-02-08",
+   "action": "DEPOSIT",
+   "signal_close": 77.12,
+   "amount": 10000,
+   "bar": 771
+  },
+  {
+   "date": "2011-02-08",
+   "action": "CONTRIB_BUY",
+   "signal_close": 77.12,
+   "amount": 5754,
+   "bar": 771
+  },
+  {
+   "date": "2011-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 73.85,
+   "amount": 10000,
+   "bar": 785
+  },
+  {
+   "date": "2011-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 73.85,
+   "amount": 5646,
+   "bar": 785
+  },
+  {
+   "date": "2011-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 73.73,
+   "amount": 10000,
+   "bar": 808
+  },
+  {
+   "date": "2011-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 73.73,
+   "amount": 5640,
+   "bar": 808
+  },
+  {
+   "date": "2011-05-03",
+   "action": "DEPOSIT",
+   "signal_close": 76.56,
+   "amount": 10000,
+   "bar": 827
+  },
+  {
+   "date": "2011-05-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 76.56,
+   "amount": 5731,
+   "bar": 827
+  },
+  {
+   "date": "2011-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 76.81,
+   "amount": 10000,
+   "bar": 848
+  },
+  {
+   "date": "2011-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 76.81,
+   "amount": 5737,
+   "bar": 848
+  },
+  {
+   "date": "2011-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 73.55,
+   "amount": 10000,
+   "bar": 869
+  },
+  {
+   "date": "2011-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 73.55,
+   "amount": 5629,
+   "bar": 869
+  },
+  {
+   "date": "2011-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 74.35,
+   "amount": 10000,
+   "bar": 890
+  },
+  {
+   "date": "2011-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 74.35,
+   "amount": 5653,
+   "bar": 890
+  },
+  {
+   "date": "2011-08-09",
+   "action": "加碼",
+   "signal_close": 65.29,
+   "amount": 125614,
+   "bar": 896
+  },
+  {
+   "date": "2011-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 67.94,
+   "amount": 10000,
+   "bar": 913
+  },
+  {
+   "date": "2011-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 67.94,
+   "amount": 7725,
+   "bar": 913
+  },
+  {
+   "date": "2011-10-03",
+   "action": "DEPOSIT",
+   "signal_close": 61.97,
+   "amount": 10000,
+   "bar": 934
+  },
+  {
+   "date": "2011-10-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 61.97,
+   "amount": 7557,
+   "bar": 934
+  },
+  {
+   "date": "2011-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 67.18,
+   "amount": 10000,
+   "bar": 954
+  },
+  {
+   "date": "2011-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 67.18,
+   "amount": 7702,
+   "bar": 954
+  },
+  {
+   "date": "2011-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 64.3,
+   "amount": 10000,
+   "bar": 976
+  },
+  {
+   "date": "2011-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 64.3,
+   "amount": 7623,
+   "bar": 976
+  },
+  {
+   "date": "2012-01-02",
+   "action": "DEPOSIT",
+   "signal_close": 62.72,
+   "amount": 10000,
+   "bar": 998
+  },
+  {
+   "date": "2012-01-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 62.72,
+   "amount": 7576,
+   "bar": 998
+  },
+  {
+   "date": "2012-02-01",
+   "action": "DEPOSIT",
+   "signal_close": 66.86,
+   "amount": 10000,
+   "bar": 1013
+  },
+  {
+   "date": "2012-02-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 66.86,
+   "amount": 7690,
+   "bar": 1013
+  },
+  {
+   "date": "2012-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 71.46,
+   "amount": 10000,
+   "bar": 1033
+  },
+  {
+   "date": "2012-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 71.46,
+   "amount": 7804,
+   "bar": 1033
+  },
+  {
+   "date": "2012-04-02",
+   "action": "DEPOSIT",
+   "signal_close": 69.93,
+   "amount": 10000,
+   "bar": 1056
+  },
+  {
+   "date": "2012-04-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 69.93,
+   "amount": 7765,
+   "bar": 1056
+  },
+  {
+   "date": "2012-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 68.2,
+   "amount": 10000,
+   "bar": 1076
+  },
+  {
+   "date": "2012-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 68.2,
+   "amount": 7720,
+   "bar": 1076
+  },
+  {
+   "date": "2012-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 62.83,
+   "amount": 10000,
+   "bar": 1098
+  },
+  {
+   "date": "2012-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 62.83,
+   "amount": 7571,
+   "bar": 1098
+  },
+  {
+   "date": "2012-07-02",
+   "action": "DEPOSIT",
+   "signal_close": 64.69,
+   "amount": 10000,
+   "bar": 1119
+  },
+  {
+   "date": "2012-07-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 64.69,
+   "amount": 7623,
+   "bar": 1119
+  },
+  {
+   "date": "2012-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 65.46,
+   "amount": 10000,
+   "bar": 1141
+  },
+  {
+   "date": "2012-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 65.46,
+   "amount": 7643,
+   "bar": 1141
+  },
+  {
+   "date": "2012-09-03",
+   "action": "DEPOSIT",
+   "signal_close": 67.95,
+   "amount": 10000,
+   "bar": 1163
+  },
+  {
+   "date": "2012-09-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 67.95,
+   "amount": 7708,
+   "bar": 1163
+  },
+  {
+   "date": "2012-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 70.31,
+   "amount": 10000,
+   "bar": 1183
+  },
+  {
+   "date": "2012-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 70.31,
+   "amount": 7767,
+   "bar": 1183
+  },
+  {
+   "date": "2012-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 66.7,
+   "amount": 10000,
+   "bar": 1205
+  },
+  {
+   "date": "2012-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 66.7,
+   "amount": 7672,
+   "bar": 1205
+  },
+  {
+   "date": "2012-12-03",
+   "action": "DEPOSIT",
+   "signal_close": 70.87,
+   "amount": 10000,
+   "bar": 1227
+  },
+  {
+   "date": "2012-12-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 70.87,
+   "amount": 7777,
+   "bar": 1227
+  },
+  {
+   "date": "2013-01-02",
+   "action": "DEPOSIT",
+   "signal_close": 72.07,
+   "amount": 10000,
+   "bar": 1248
+  },
+  {
+   "date": "2013-01-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 72.07,
+   "amount": 7804,
+   "bar": 1248
+  },
+  {
+   "date": "2013-02-01",
+   "action": "DEPOSIT",
+   "signal_close": 72.6,
+   "amount": 10000,
+   "bar": 1270
+  },
+  {
+   "date": "2013-02-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 72.6,
+   "amount": 7815,
+   "bar": 1270
+  },
+  {
+   "date": "2013-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 73.39,
+   "amount": 10000,
+   "bar": 1283
+  },
+  {
+   "date": "2013-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 73.39,
+   "amount": 7833,
+   "bar": 1283
+  },
+  {
+   "date": "2013-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 72.86,
+   "amount": 10000,
+   "bar": 1304
+  },
+  {
+   "date": "2013-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 72.86,
+   "amount": 7819,
+   "bar": 1304
+  },
+  {
+   "date": "2013-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 74.91,
+   "amount": 10000,
+   "bar": 1324
+  },
+  {
+   "date": "2013-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 74.91,
+   "amount": 7865,
+   "bar": 1324
+  },
+  {
+   "date": "2013-06-03",
+   "action": "DEPOSIT",
+   "signal_close": 75.11,
+   "amount": 10000,
+   "bar": 1346
+  },
+  {
+   "date": "2013-06-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 75.11,
+   "amount": 7868,
+   "bar": 1346
+  },
+  {
+   "date": "2013-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 73.66,
+   "amount": 10000,
+   "bar": 1365
+  },
+  {
+   "date": "2013-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 73.66,
+   "amount": 7833,
+   "bar": 1365
+  },
+  {
+   "date": "2013-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 74.45,
+   "amount": 10000,
+   "bar": 1388
+  },
+  {
+   "date": "2013-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 74.45,
+   "amount": 7850,
+   "bar": 1388
+  },
+  {
+   "date": "2013-09-02",
+   "action": "DEPOSIT",
+   "signal_close": 74.58,
+   "amount": 10000,
+   "bar": 1409
+  },
+  {
+   "date": "2013-09-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 74.58,
+   "amount": 7851,
+   "bar": 1409
+  },
+  {
+   "date": "2013-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 75.71,
+   "amount": 10000,
+   "bar": 1429
+  },
+  {
+   "date": "2013-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 75.71,
+   "amount": 7875,
+   "bar": 1429
+  },
+  {
+   "date": "2013-10-30",
+   "action": "減碼",
+   "signal_close": 78.51,
+   "amount": -144144,
+   "bar": 1449
+  },
+  {
+   "date": "2013-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 78.1,
+   "amount": 10000,
+   "bar": 1451
+  },
+  {
+   "date": "2013-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 78.1,
+   "amount": 6337,
+   "bar": 1451
+  },
+  {
+   "date": "2013-12-02",
+   "action": "DEPOSIT",
+   "signal_close": 77.9,
+   "amount": 10000,
+   "bar": 1472
+  },
+  {
+   "date": "2013-12-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 77.9,
+   "amount": 6329,
+   "bar": 1472
+  },
+  {
+   "date": "2014-01-02",
+   "action": "DEPOSIT",
+   "signal_close": 79.39,
+   "amount": 10000,
+   "bar": 1494
+  },
+  {
+   "date": "2014-01-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 79.39,
+   "amount": 6371,
+   "bar": 1494
+  },
+  {
+   "date": "2014-02-05",
+   "action": "DEPOSIT",
+   "signal_close": 75.66,
+   "amount": 10000,
+   "bar": 1512
+  },
+  {
+   "date": "2014-02-05",
+   "action": "CONTRIB_BUY",
+   "signal_close": 75.66,
+   "amount": 6257,
+   "bar": 1512
+  },
+  {
+   "date": "2014-03-03",
+   "action": "DEPOSIT",
+   "signal_close": 78.58,
+   "amount": 10000,
+   "bar": 1529
+  },
+  {
+   "date": "2014-03-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 78.58,
+   "amount": 6344,
+   "bar": 1529
+  },
+  {
+   "date": "2014-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 82.17,
+   "amount": 10000,
+   "bar": 1550
+  },
+  {
+   "date": "2014-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 82.17,
+   "amount": 6445,
+   "bar": 1550
+  },
+  {
+   "date": "2014-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 83.12,
+   "amount": 10000,
+   "bar": 1571
+  },
+  {
+   "date": "2014-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 83.12,
+   "amount": 6469,
+   "bar": 1571
+  },
+  {
+   "date": "2014-06-03",
+   "action": "DEPOSIT",
+   "signal_close": 85.63,
+   "amount": 10000,
+   "bar": 1592
+  },
+  {
+   "date": "2014-06-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 85.63,
+   "amount": 6535,
+   "bar": 1592
+  },
+  {
+   "date": "2014-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 90.24,
+   "amount": 10000,
+   "bar": 1612
+  },
+  {
+   "date": "2014-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 90.24,
+   "amount": 6650,
+   "bar": 1612
+  },
+  {
+   "date": "2014-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 89.83,
+   "amount": 10000,
+   "bar": 1634
+  },
+  {
+   "date": "2014-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 89.83,
+   "amount": 6638,
+   "bar": 1634
+  },
+  {
+   "date": "2014-09-01",
+   "action": "減碼",
+   "signal_close": 94.64,
+   "amount": -153833,
+   "bar": 1655
+  },
+  {
+   "date": "2014-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 94.64,
+   "amount": 10000,
+   "bar": 1655
+  },
+  {
+   "date": "2014-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 94.64,
+   "amount": 6752,
+   "bar": 1655
+  },
+  {
+   "date": "2014-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 88.81,
+   "amount": 10000,
+   "bar": 1676
+  },
+  {
+   "date": "2014-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 88.81,
+   "amount": 5254,
+   "bar": 1676
+  },
+  {
+   "date": "2014-11-03",
+   "action": "DEPOSIT",
+   "signal_close": 91.12,
+   "amount": 10000,
+   "bar": 1698
+  },
+  {
+   "date": "2014-11-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 91.12,
+   "amount": 5316,
+   "bar": 1698
+  },
+  {
+   "date": "2014-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 92.79,
+   "amount": 10000,
+   "bar": 1718
+  },
+  {
+   "date": "2014-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 92.79,
+   "amount": 5359,
+   "bar": 1718
+  },
+  {
+   "date": "2015-01-05",
+   "action": "DEPOSIT",
+   "signal_close": 92.44,
+   "amount": 10000,
+   "bar": 1742
+  },
+  {
+   "date": "2015-01-05",
+   "action": "CONTRIB_BUY",
+   "signal_close": 92.44,
+   "amount": 5347,
+   "bar": 1742
+  },
+  {
+   "date": "2015-02-02",
+   "action": "DEPOSIT",
+   "signal_close": 94.66,
+   "amount": 10000,
+   "bar": 1762
+  },
+  {
+   "date": "2015-02-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 94.66,
+   "amount": 5405,
+   "bar": 1762
+  },
+  {
+   "date": "2015-03-02",
+   "action": "DEPOSIT",
+   "signal_close": 97.23,
+   "amount": 10000,
+   "bar": 1775
+  },
+  {
+   "date": "2015-03-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 97.23,
+   "amount": 5470,
+   "bar": 1775
+  },
+  {
+   "date": "2015-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 95.36,
+   "amount": 10000,
+   "bar": 1797
+  },
+  {
+   "date": "2015-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 95.36,
+   "amount": 5419,
+   "bar": 1797
+  },
+  {
+   "date": "2015-05-04",
+   "action": "DEPOSIT",
+   "signal_close": 99.45,
+   "amount": 10000,
+   "bar": 1817
+  },
+  {
+   "date": "2015-05-04",
+   "action": "CONTRIB_BUY",
+   "signal_close": 99.45,
+   "amount": 5521,
+   "bar": 1817
+  },
+  {
+   "date": "2015-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 97.93,
+   "amount": 10000,
+   "bar": 1837
+  },
+  {
+   "date": "2015-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 97.93,
+   "amount": 5481,
+   "bar": 1837
+  },
+  {
+   "date": "2015-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 97.3,
+   "amount": 10000,
+   "bar": 1858
+  },
+  {
+   "date": "2015-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 97.3,
+   "amount": 5463,
+   "bar": 1858
+  },
+  {
+   "date": "2015-08-03",
+   "action": "DEPOSIT",
+   "signal_close": 90.63,
+   "amount": 10000,
+   "bar": 1880
+  },
+  {
+   "date": "2015-08-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 90.63,
+   "amount": 5285,
+   "bar": 1880
+  },
+  {
+   "date": "2015-08-21",
+   "action": "加碼",
+   "signal_close": 83.06,
+   "amount": 291309,
+   "bar": 1894
+  },
+  {
+   "date": "2015-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 85.77,
+   "amount": 10000,
+   "bar": 1901
+  },
+  {
+   "date": "2015-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 85.77,
+   "amount": 7598,
+   "bar": 1901
+  },
+  {
+   "date": "2015-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 88.34,
+   "amount": 10000,
+   "bar": 1921
+  },
+  {
+   "date": "2015-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 88.34,
+   "amount": 7650,
+   "bar": 1921
+  },
+  {
+   "date": "2015-11-02",
+   "action": "DEPOSIT",
+   "signal_close": 90.68,
+   "amount": 10000,
+   "bar": 1942
+  },
+  {
+   "date": "2015-11-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 90.68,
+   "amount": 7695,
+   "bar": 1942
+  },
+  {
+   "date": "2015-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 89.39,
+   "amount": 10000,
+   "bar": 1963
+  },
+  {
+   "date": "2015-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 89.39,
+   "amount": 7668,
+   "bar": 1963
+  },
+  {
+   "date": "2016-01-04",
+   "action": "DEPOSIT",
+   "signal_close": 85.31,
+   "amount": 10000,
+   "bar": 1986
+  },
+  {
+   "date": "2016-01-04",
+   "action": "CONTRIB_BUY",
+   "signal_close": 85.31,
+   "amount": 7581,
+   "bar": 1986
+  },
+  {
+   "date": "2016-02-01",
+   "action": "DEPOSIT",
+   "signal_close": 85.31,
+   "amount": 10000,
+   "bar": 2007
+  },
+  {
+   "date": "2016-02-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 85.31,
+   "amount": 7580,
+   "bar": 2007
+  },
+  {
+   "date": "2016-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 88.6,
+   "amount": 10000,
+   "bar": 2020
+  },
+  {
+   "date": "2016-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 88.6,
+   "amount": 7648,
+   "bar": 2020
+  },
+  {
+   "date": "2016-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 91.54,
+   "amount": 10000,
+   "bar": 2043
+  },
+  {
+   "date": "2016-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 91.54,
+   "amount": 7704,
+   "bar": 2043
+  },
+  {
+   "date": "2016-05-03",
+   "action": "DEPOSIT",
+   "signal_close": 87.03,
+   "amount": 10000,
+   "bar": 2062
+  },
+  {
+   "date": "2016-05-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 87.03,
+   "amount": 7612,
+   "bar": 2062
+  },
+  {
+   "date": "2016-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 91.25,
+   "amount": 10000,
+   "bar": 2083
+  },
+  {
+   "date": "2016-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 91.25,
+   "amount": 7696,
+   "bar": 2083
+  },
+  {
+   "date": "2016-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 94.9,
+   "amount": 10000,
+   "bar": 2104
+  },
+  {
+   "date": "2016-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 94.9,
+   "amount": 7763,
+   "bar": 2104
+  },
+  {
+   "date": "2016-07-27",
+   "action": "減碼",
+   "signal_close": 99.85,
+   "amount": -233451,
+   "bar": 2121
+  },
+  {
+   "date": "2016-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 100.5,
+   "amount": 10000,
+   "bar": 2124
+  },
+  {
+   "date": "2016-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 100.5,
+   "amount": 6298,
+   "bar": 2124
+  },
+  {
+   "date": "2016-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 100.14,
+   "amount": 10000,
+   "bar": 2147
+  },
+  {
+   "date": "2016-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 100.14,
+   "amount": 6287,
+   "bar": 2147
+  },
+  {
+   "date": "2016-10-03",
+   "action": "DEPOSIT",
+   "signal_close": 103.62,
+   "amount": 10000,
+   "bar": 2166
+  },
+  {
+   "date": "2016-10-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 103.62,
+   "amount": 6365,
+   "bar": 2166
+  },
+  {
+   "date": "2016-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 105.28,
+   "amount": 10000,
+   "bar": 2186
+  },
+  {
+   "date": "2016-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 105.28,
+   "amount": 6400,
+   "bar": 2186
+  },
+  {
+   "date": "2016-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 104.41,
+   "amount": 10000,
+   "bar": 2208
+  },
+  {
+   "date": "2016-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 104.41,
+   "amount": 6379,
+   "bar": 2208
+  },
+  {
+   "date": "2017-01-03",
+   "action": "DEPOSIT",
+   "signal_close": 104.27,
+   "amount": 10000,
+   "bar": 2230
+  },
+  {
+   "date": "2017-01-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 104.27,
+   "amount": 6374,
+   "bar": 2230
+  },
+  {
+   "date": "2017-02-02",
+   "action": "DEPOSIT",
+   "signal_close": 105.72,
+   "amount": 10000,
+   "bar": 2246
+  },
+  {
+   "date": "2017-02-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 105.72,
+   "amount": 6404,
+   "bar": 2246
+  },
+  {
+   "date": "2017-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 107.41,
+   "amount": 10000,
+   "bar": 2264
+  },
+  {
+   "date": "2017-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 107.41,
+   "amount": 6439,
+   "bar": 2264
+  },
+  {
+   "date": "2017-04-05",
+   "action": "DEPOSIT",
+   "signal_close": 110.83,
+   "amount": 10000,
+   "bar": 2287
+  },
+  {
+   "date": "2017-04-05",
+   "action": "CONTRIB_BUY",
+   "signal_close": 110.83,
+   "amount": 6508,
+   "bar": 2287
+  },
+  {
+   "date": "2017-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 111.64,
+   "amount": 10000,
+   "bar": 2305
+  },
+  {
+   "date": "2017-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 111.64,
+   "amount": 6523,
+   "bar": 2305
+  },
+  {
+   "date": "2017-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 114.17,
+   "amount": 10000,
+   "bar": 2325
+  },
+  {
+   "date": "2017-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 114.17,
+   "amount": 6572,
+   "bar": 2325
+  },
+  {
+   "date": "2017-06-26",
+   "action": "減碼",
+   "signal_close": 120.85,
+   "amount": -242225,
+   "bar": 2343
+  },
+  {
+   "date": "2017-07-03",
+   "action": "DEPOSIT",
+   "signal_close": 119.44,
+   "amount": 10000,
+   "bar": 2348
+  },
+  {
+   "date": "2017-07-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 119.44,
+   "amount": 5330,
+   "bar": 2348
+  },
+  {
+   "date": "2017-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 122.49,
+   "amount": 10000,
+   "bar": 2369
+  },
+  {
+   "date": "2017-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 122.49,
+   "amount": 5391,
+   "bar": 2369
+  },
+  {
+   "date": "2017-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 124.28,
+   "amount": 10000,
+   "bar": 2392
+  },
+  {
+   "date": "2017-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 124.28,
+   "amount": 5424,
+   "bar": 2392
+  },
+  {
+   "date": "2017-10-02",
+   "action": "DEPOSIT",
+   "signal_close": 122.04,
+   "amount": 10000,
+   "bar": 2414
+  },
+  {
+   "date": "2017-10-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 122.04,
+   "amount": 5377,
+   "bar": 2414
+  },
+  {
+   "date": "2017-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 127.43,
+   "amount": 10000,
+   "bar": 2433
+  },
+  {
+   "date": "2017-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 127.43,
+   "amount": 5482,
+   "bar": 2433
+  },
+  {
+   "date": "2017-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 123.68,
+   "amount": 10000,
+   "bar": 2455
+  },
+  {
+   "date": "2017-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 123.68,
+   "amount": 5406,
+   "bar": 2455
+  },
+  {
+   "date": "2018-01-02",
+   "action": "DEPOSIT",
+   "signal_close": 123.68,
+   "amount": 10000,
+   "bar": 2476
+  },
+  {
+   "date": "2018-01-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 123.68,
+   "amount": 5404,
+   "bar": 2476
+  },
+  {
+   "date": "2018-02-01",
+   "action": "DEPOSIT",
+   "signal_close": 130.95,
+   "amount": 10000,
+   "bar": 2498
+  },
+  {
+   "date": "2018-02-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 130.95,
+   "amount": 5543,
+   "bar": 2498
+  },
+  {
+   "date": "2018-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 125.57,
+   "amount": 10000,
+   "bar": 2511
+  },
+  {
+   "date": "2018-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 125.57,
+   "amount": 5438,
+   "bar": 2511
+  },
+  {
+   "date": "2018-04-02",
+   "action": "DEPOSIT",
+   "signal_close": 126.34,
+   "amount": 10000,
+   "bar": 2534
+  },
+  {
+   "date": "2018-04-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 126.34,
+   "amount": 5451,
+   "bar": 2534
+  },
+  {
+   "date": "2018-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 121.96,
+   "amount": 10000,
+   "bar": 2552
+  },
+  {
+   "date": "2018-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 121.96,
+   "amount": 5362,
+   "bar": 2552
+  },
+  {
+   "date": "2018-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 124.95,
+   "amount": 10000,
+   "bar": 2574
+  },
+  {
+   "date": "2018-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 124.95,
+   "amount": 5420,
+   "bar": 2574
+  },
+  {
+   "date": "2018-07-02",
+   "action": "DEPOSIT",
+   "signal_close": 124.49,
+   "amount": 10000,
+   "bar": 2594
+  },
+  {
+   "date": "2018-07-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 124.49,
+   "amount": 5409,
+   "bar": 2594
+  },
+  {
+   "date": "2018-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 133.43,
+   "amount": 10000,
+   "bar": 2616
+  },
+  {
+   "date": "2018-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 133.43,
+   "amount": 5578,
+   "bar": 2616
+  },
+  {
+   "date": "2018-09-03",
+   "action": "DEPOSIT",
+   "signal_close": 133.9,
+   "amount": 10000,
+   "bar": 2639
+  },
+  {
+   "date": "2018-09-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 133.9,
+   "amount": 5585,
+   "bar": 2639
+  },
+  {
+   "date": "2018-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 135.29,
+   "amount": 10000,
+   "bar": 2658
+  },
+  {
+   "date": "2018-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 135.29,
+   "amount": 5608,
+   "bar": 2658
+  },
+  {
+   "date": "2018-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 121.43,
+   "amount": 10000,
+   "bar": 2680
+  },
+  {
+   "date": "2018-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 121.43,
+   "amount": 5338,
+   "bar": 2680
+  },
+  {
+   "date": "2018-12-03",
+   "action": "DEPOSIT",
+   "signal_close": 122.05,
+   "amount": 10000,
+   "bar": 2702
+  },
+  {
+   "date": "2018-12-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 122.05,
+   "amount": 5349,
+   "bar": 2702
+  },
+  {
+   "date": "2019-01-02",
+   "action": "DEPOSIT",
+   "signal_close": 114.69,
+   "amount": 10000,
+   "bar": 2723
+  },
+  {
+   "date": "2019-01-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 114.69,
+   "amount": 5192,
+   "bar": 2723
+  },
+  {
+   "date": "2019-02-11",
+   "action": "DEPOSIT",
+   "signal_close": 120.0,
+   "amount": 10000,
+   "bar": 2744
+  },
+  {
+   "date": "2019-02-11",
+   "action": "CONTRIB_BUY",
+   "signal_close": 120.0,
+   "amount": 5303,
+   "bar": 2744
+  },
+  {
+   "date": "2019-03-04",
+   "action": "DEPOSIT",
+   "signal_close": 122.88,
+   "amount": 10000,
+   "bar": 2757
+  },
+  {
+   "date": "2019-03-04",
+   "action": "CONTRIB_BUY",
+   "signal_close": 122.88,
+   "amount": 5360,
+   "bar": 2757
+  },
+  {
+   "date": "2019-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 127.51,
+   "amount": 10000,
+   "bar": 2777
+  },
+  {
+   "date": "2019-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 127.51,
+   "amount": 5450,
+   "bar": 2777
+  },
+  {
+   "date": "2019-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 132.54,
+   "amount": 10000,
+   "bar": 2797
+  },
+  {
+   "date": "2019-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 132.54,
+   "amount": 5544,
+   "bar": 2797
+  },
+  {
+   "date": "2019-06-03",
+   "action": "DEPOSIT",
+   "signal_close": 125.43,
+   "amount": 10000,
+   "bar": 2819
+  },
+  {
+   "date": "2019-06-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 125.43,
+   "amount": 5405,
+   "bar": 2819
+  },
+  {
+   "date": "2019-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 131.98,
+   "amount": 10000,
+   "bar": 2838
+  },
+  {
+   "date": "2019-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 131.98,
+   "amount": 5529,
+   "bar": 2838
+  },
+  {
+   "date": "2019-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 132.54,
+   "amount": 10000,
+   "bar": 2861
+  },
+  {
+   "date": "2019-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 132.54,
+   "amount": 5538,
+   "bar": 2861
+  },
+  {
+   "date": "2019-09-02",
+   "action": "DEPOSIT",
+   "signal_close": 131.9,
+   "amount": 10000,
+   "bar": 2882
+  },
+  {
+   "date": "2019-09-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 131.9,
+   "amount": 5524,
+   "bar": 2882
+  },
+  {
+   "date": "2019-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 138.42,
+   "amount": 10000,
+   "bar": 2901
+  },
+  {
+   "date": "2019-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 138.42,
+   "amount": 5641,
+   "bar": 2901
+  },
+  {
+   "date": "2019-10-31",
+   "action": "減碼",
+   "signal_close": 145.1,
+   "amount": -267674,
+   "bar": 2921
+  },
+  {
+   "date": "2019-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 145.1,
+   "amount": 10000,
+   "bar": 2922
+  },
+  {
+   "date": "2019-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 145.1,
+   "amount": 4604,
+   "bar": 2922
+  },
+  {
+   "date": "2019-12-02",
+   "action": "DEPOSIT",
+   "signal_close": 148.24,
+   "amount": 10000,
+   "bar": 2943
+  },
+  {
+   "date": "2019-12-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 148.24,
+   "amount": 4655,
+   "bar": 2943
+  },
+  {
+   "date": "2020-01-02",
+   "action": "DEPOSIT",
+   "signal_close": 157.26,
+   "amount": 10000,
+   "bar": 2965
+  },
+  {
+   "date": "2020-01-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 157.26,
+   "amount": 4800,
+   "bar": 2965
+  },
+  {
+   "date": "2020-02-03",
+   "action": "DEPOSIT",
+   "signal_close": 148.07,
+   "amount": 10000,
+   "bar": 2980
+  },
+  {
+   "date": "2020-02-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 148.07,
+   "amount": 4649,
+   "bar": 2980
+  },
+  {
+   "date": "2020-03-02",
+   "action": "DEPOSIT",
+   "signal_close": 145.24,
+   "amount": 10000,
+   "bar": 2999
+  },
+  {
+   "date": "2020-03-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 145.24,
+   "amount": 4599,
+   "bar": 2999
+  },
+  {
+   "date": "2020-03-16",
+   "action": "加碼",
+   "signal_close": 128.53,
+   "amount": 642750,
+   "bar": 3009
+  },
+  {
+   "date": "2020-03-19",
+   "action": "加碼",
+   "signal_close": 113.98,
+   "amount": 321413,
+   "bar": 3012
+  },
+  {
+   "date": "2020-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 126.21,
+   "amount": 10000,
+   "bar": 3021
+  },
+  {
+   "date": "2020-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 126.21,
+   "amount": 8584,
+   "bar": 3021
+  },
+  {
+   "date": "2020-04-17",
+   "action": "減碼",
+   "signal_close": 138.43,
+   "amount": -429489,
+   "bar": 3031
+  },
+  {
+   "date": "2020-05-04",
+   "action": "DEPOSIT",
+   "signal_close": 138.01,
+   "amount": 10000,
+   "bar": 3041
+  },
+  {
+   "date": "2020-05-04",
+   "action": "CONTRIB_BUY",
+   "signal_close": 138.01,
+   "amount": 6950,
+   "bar": 3041
+  },
+  {
+   "date": "2020-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 141.17,
+   "amount": 10000,
+   "bar": 3061
+  },
+  {
+   "date": "2020-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 141.17,
+   "amount": 6996,
+   "bar": 3061
+  },
+  {
+   "date": "2020-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 150.48,
+   "amount": 10000,
+   "bar": 3081
+  },
+  {
+   "date": "2020-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 150.48,
+   "amount": 7126,
+   "bar": 3081
+  },
+  {
+   "date": "2020-07-27",
+   "action": "減碼",
+   "signal_close": 173.01,
+   "amount": -434513,
+   "bar": 3099
+  },
+  {
+   "date": "2020-08-03",
+   "action": "DEPOSIT",
+   "signal_close": 170.84,
+   "amount": 10000,
+   "bar": 3104
+  },
+  {
+   "date": "2020-08-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 170.84,
+   "amount": 5915,
+   "bar": 3104
+  },
+  {
+   "date": "2020-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 173.1,
+   "amount": 10000,
+   "bar": 3125
+  },
+  {
+   "date": "2020-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 173.1,
+   "amount": 5945,
+   "bar": 3125
+  },
+  {
+   "date": "2020-10-05",
+   "action": "DEPOSIT",
+   "signal_close": 172.6,
+   "amount": 10000,
+   "bar": 3147
+  },
+  {
+   "date": "2020-10-05",
+   "action": "CONTRIB_BUY",
+   "signal_close": 172.6,
+   "amount": 5935,
+   "bar": 3147
+  },
+  {
+   "date": "2020-11-02",
+   "action": "DEPOSIT",
+   "signal_close": 173.18,
+   "amount": 10000,
+   "bar": 3166
+  },
+  {
+   "date": "2020-11-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 173.18,
+   "amount": 5942,
+   "bar": 3166
+  },
+  {
+   "date": "2020-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 191.44,
+   "amount": 10000,
+   "bar": 3187
+  },
+  {
+   "date": "2020-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 191.44,
+   "amount": 6179,
+   "bar": 3187
+  },
+  {
+   "date": "2021-01-04",
+   "action": "減碼",
+   "signal_close": 208.27,
+   "amount": -429322,
+   "bar": 3210
+  },
+  {
+   "date": "2021-01-04",
+   "action": "DEPOSIT",
+   "signal_close": 208.27,
+   "amount": 10000,
+   "bar": 3210
+  },
+  {
+   "date": "2021-01-04",
+   "action": "CONTRIB_BUY",
+   "signal_close": 208.27,
+   "amount": 6374,
+   "bar": 3210
+  },
+  {
+   "date": "2021-02-01",
+   "action": "DEPOSIT",
+   "signal_close": 223.76,
+   "amount": 10000,
+   "bar": 3230
+  },
+  {
+   "date": "2021-02-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 223.76,
+   "amount": 5281,
+   "bar": 3230
+  },
+  {
+   "date": "2021-03-02",
+   "action": "DEPOSIT",
+   "signal_close": 228.38,
+   "amount": 10000,
+   "bar": 3243
+  },
+  {
+   "date": "2021-03-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 228.38,
+   "amount": 5330,
+   "bar": 3243
+  },
+  {
+   "date": "2021-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 232.32,
+   "amount": 10000,
+   "bar": 3265
+  },
+  {
+   "date": "2021-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 232.32,
+   "amount": 5370,
+   "bar": 3265
+  },
+  {
+   "date": "2021-05-03",
+   "action": "DEPOSIT",
+   "signal_close": 236.6,
+   "amount": 10000,
+   "bar": 3284
+  },
+  {
+   "date": "2021-05-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 236.6,
+   "amount": 5414,
+   "bar": 3284
+  },
+  {
+   "date": "2021-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 235.66,
+   "amount": 10000,
+   "bar": 3305
+  },
+  {
+   "date": "2021-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 235.66,
+   "amount": 5402,
+   "bar": 3305
+  },
+  {
+   "date": "2021-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 236.68,
+   "amount": 10000,
+   "bar": 3326
+  },
+  {
+   "date": "2021-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 236.68,
+   "amount": 5411,
+   "bar": 3326
+  },
+  {
+   "date": "2021-08-02",
+   "action": "DEPOSIT",
+   "signal_close": 236.6,
+   "amount": 10000,
+   "bar": 3348
+  },
+  {
+   "date": "2021-08-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 236.6,
+   "amount": 5408,
+   "bar": 3348
+  },
+  {
+   "date": "2021-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 241.92,
+   "amount": 10000,
+   "bar": 3370
+  },
+  {
+   "date": "2021-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 241.92,
+   "amount": 5461,
+   "bar": 3370
+  },
+  {
+   "date": "2021-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 229.82,
+   "amount": 10000,
+   "bar": 3390
+  },
+  {
+   "date": "2021-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 229.82,
+   "amount": 5331,
+   "bar": 3390
+  },
+  {
+   "date": "2021-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 234.2,
+   "amount": 10000,
+   "bar": 3410
+  },
+  {
+   "date": "2021-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 234.2,
+   "amount": 5376,
+   "bar": 3410
+  },
+  {
+   "date": "2021-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 240.72,
+   "amount": 10000,
+   "bar": 3432
+  },
+  {
+   "date": "2021-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 240.72,
+   "amount": 5442,
+   "bar": 3432
+  },
+  {
+   "date": "2021-12-29",
+   "action": "減碼",
+   "signal_close": 250.41,
+   "amount": -426965,
+   "bar": 3452
+  },
+  {
+   "date": "2022-01-03",
+   "action": "DEPOSIT",
+   "signal_close": 251.19,
+   "amount": 10000,
+   "bar": 3454
+  },
+  {
+   "date": "2022-01-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 251.19,
+   "amount": 4439,
+   "bar": 3454
+  },
+  {
+   "date": "2022-02-07",
+   "action": "DEPOSIT",
+   "signal_close": 249.51,
+   "amount": 10000,
+   "bar": 3472
+  },
+  {
+   "date": "2022-02-07",
+   "action": "CONTRIB_BUY",
+   "signal_close": 249.51,
+   "amount": 4421,
+   "bar": 3472
+  },
+  {
+   "date": "2022-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 246.26,
+   "amount": 10000,
+   "bar": 3487
+  },
+  {
+   "date": "2022-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 246.26,
+   "amount": 4387,
+   "bar": 3487
+  },
+  {
+   "date": "2022-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 240.13,
+   "amount": 10000,
+   "bar": 3510
+  },
+  {
+   "date": "2022-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 240.13,
+   "amount": 4322,
+   "bar": 3510
+  },
+  {
+   "date": "2022-05-03",
+   "action": "DEPOSIT",
+   "signal_close": 224.08,
+   "amount": 10000,
+   "bar": 3529
+  },
+  {
+   "date": "2022-05-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 224.08,
+   "amount": 4152,
+   "bar": 3529
+  },
+  {
+   "date": "2022-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 226.45,
+   "amount": 10000,
+   "bar": 3550
+  },
+  {
+   "date": "2022-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 226.45,
+   "amount": 4175,
+   "bar": 3550
+  },
+  {
+   "date": "2022-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 195.59,
+   "amount": 10000,
+   "bar": 3571
+  },
+  {
+   "date": "2022-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 195.59,
+   "amount": 3822,
+   "bar": 3571
+  },
+  {
+   "date": "2022-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 209.55,
+   "amount": 10000,
+   "bar": 3592
+  },
+  {
+   "date": "2022-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 209.55,
+   "amount": 3984,
+   "bar": 3592
+  },
+  {
+   "date": "2022-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 205.1,
+   "amount": 10000,
+   "bar": 3615
+  },
+  {
+   "date": "2022-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 205.1,
+   "amount": 3931,
+   "bar": 3615
+  },
+  {
+   "date": "2022-10-03",
+   "action": "DEPOSIT",
+   "signal_close": 182.03,
+   "amount": 10000,
+   "bar": 3636
+  },
+  {
+   "date": "2022-10-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 182.03,
+   "amount": 3648,
+   "bar": 3636
+  },
+  {
+   "date": "2022-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 177.4,
+   "amount": 10000,
+   "bar": 3656
+  },
+  {
+   "date": "2022-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 177.4,
+   "amount": 3587,
+   "bar": 3656
+  },
+  {
+   "date": "2022-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 210.8,
+   "amount": 10000,
+   "bar": 3678
+  },
+  {
+   "date": "2022-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 210.8,
+   "amount": 3990,
+   "bar": 3678
+  },
+  {
+   "date": "2023-01-03",
+   "action": "DEPOSIT",
+   "signal_close": 197.26,
+   "amount": 10000,
+   "bar": 3700
+  },
+  {
+   "date": "2023-01-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 197.26,
+   "amount": 3830,
+   "bar": 3700
+  },
+  {
+   "date": "2023-01-10",
+   "action": "加碼",
+   "signal_close": 207.06,
+   "amount": 1122660,
+   "bar": 3705
+  },
+  {
+   "date": "2023-02-01",
+   "action": "DEPOSIT",
+   "signal_close": 216.73,
+   "amount": 10000,
+   "bar": 3713
+  },
+  {
+   "date": "2023-02-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 216.73,
+   "amount": 7063,
+   "bar": 3713
+  },
+  {
+   "date": "2023-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 217.36,
+   "amount": 10000,
+   "bar": 3731
+  },
+  {
+   "date": "2023-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 217.36,
+   "amount": 7067,
+   "bar": 3731
+  },
+  {
+   "date": "2023-04-06",
+   "action": "DEPOSIT",
+   "signal_close": 220.37,
+   "amount": 10000,
+   "bar": 3754
+  },
+  {
+   "date": "2023-04-06",
+   "action": "CONTRIB_BUY",
+   "signal_close": 220.37,
+   "amount": 7094,
+   "bar": 3754
+  },
+  {
+   "date": "2023-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 214.36,
+   "amount": 10000,
+   "bar": 3771
+  },
+  {
+   "date": "2023-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 214.36,
+   "amount": 7035,
+   "bar": 3771
+  },
+  {
+   "date": "2023-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 227.93,
+   "amount": 10000,
+   "bar": 3793
+  },
+  {
+   "date": "2023-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 227.93,
+   "amount": 7160,
+   "bar": 3793
+  },
+  {
+   "date": "2023-07-03",
+   "action": "DEPOSIT",
+   "signal_close": 238.04,
+   "amount": 10000,
+   "bar": 3813
+  },
+  {
+   "date": "2023-07-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 238.04,
+   "amount": 7246,
+   "bar": 3813
+  },
+  {
+   "date": "2023-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 239.2,
+   "amount": 10000,
+   "bar": 3834
+  },
+  {
+   "date": "2023-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 239.2,
+   "amount": 7254,
+   "bar": 3834
+  },
+  {
+   "date": "2023-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 232.64,
+   "amount": 10000,
+   "bar": 3856
+  },
+  {
+   "date": "2023-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 232.64,
+   "amount": 7196,
+   "bar": 3856
+  },
+  {
+   "date": "2023-10-02",
+   "action": "DEPOSIT",
+   "signal_close": 229.59,
+   "amount": 10000,
+   "bar": 3876
+  },
+  {
+   "date": "2023-10-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 229.59,
+   "amount": 7168,
+   "bar": 3876
+  },
+  {
+   "date": "2023-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 224.97,
+   "amount": 10000,
+   "bar": 3896
+  },
+  {
+   "date": "2023-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 224.97,
+   "amount": 7125,
+   "bar": 3896
+  },
+  {
+   "date": "2023-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 243.54,
+   "amount": 10000,
+   "bar": 3918
+  },
+  {
+   "date": "2023-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 243.54,
+   "amount": 7283,
+   "bar": 3918
+  },
+  {
+   "date": "2023-12-27",
+   "action": "減碼",
+   "signal_close": 250.84,
+   "amount": -642399,
+   "bar": 3936
+  },
+  {
+   "date": "2024-01-02",
+   "action": "DEPOSIT",
+   "signal_close": 249.27,
+   "amount": 10000,
+   "bar": 3939
+  },
+  {
+   "date": "2024-01-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 249.27,
+   "amount": 5858,
+   "bar": 3939
+  },
+  {
+   "date": "2024-02-01",
+   "action": "DEPOSIT",
+   "signal_close": 254.05,
+   "amount": 10000,
+   "bar": 3961
+  },
+  {
+   "date": "2024-02-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 254.05,
+   "amount": 5902,
+   "bar": 3961
+  },
+  {
+   "date": "2024-03-01",
+   "action": "DEPOSIT",
+   "signal_close": 270.02,
+   "amount": 10000,
+   "bar": 3974
+  },
+  {
+   "date": "2024-03-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 270.02,
+   "amount": 6047,
+   "bar": 3974
+  },
+  {
+   "date": "2024-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 297.63,
+   "amount": 10000,
+   "bar": 3995
+  },
+  {
+   "date": "2024-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 297.63,
+   "amount": 6275,
+   "bar": 3995
+  },
+  {
+   "date": "2024-04-02",
+   "action": "減碼",
+   "signal_close": 301.89,
+   "amount": -623910,
+   "bar": 3996
+  },
+  {
+   "date": "2024-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 295.27,
+   "amount": 10000,
+   "bar": 4015
+  },
+  {
+   "date": "2024-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 295.27,
+   "amount": 4987,
+   "bar": 4015
+  },
+  {
+   "date": "2024-06-03",
+   "action": "DEPOSIT",
+   "signal_close": 320.61,
+   "amount": 10000,
+   "bar": 4037
+  },
+  {
+   "date": "2024-06-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 320.61,
+   "amount": 5191,
+   "bar": 4037
+  },
+  {
+   "date": "2024-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 352.85,
+   "amount": 10000,
+   "bar": 4056
+  },
+  {
+   "date": "2024-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 352.85,
+   "amount": 5427,
+   "bar": 4056
+  },
+  {
+   "date": "2024-07-04",
+   "action": "減碼",
+   "signal_close": 364.0,
+   "amount": -604395,
+   "bar": 4059
+  },
+  {
+   "date": "2024-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 349.71,
+   "amount": 10000,
+   "bar": 4077
+  },
+  {
+   "date": "2024-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 349.71,
+   "amount": 4305,
+   "bar": 4077
+  },
+  {
+   "date": "2024-08-05",
+   "action": "加碼",
+   "signal_close": 301.72,
+   "amount": 1539711,
+   "bar": 4079
+  },
+  {
+   "date": "2024-09-02",
+   "action": "DEPOSIT",
+   "signal_close": 343.72,
+   "amount": 10000,
+   "bar": 4099
+  },
+  {
+   "date": "2024-09-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 343.72,
+   "amount": 7193,
+   "bar": 4099
+  },
+  {
+   "date": "2024-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 348.95,
+   "amount": 10000,
+   "bar": 4119
+  },
+  {
+   "date": "2024-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 348.95,
+   "amount": 7222,
+   "bar": 4119
+  },
+  {
+   "date": "2024-10-11",
+   "action": "減碼",
+   "signal_close": 365.2,
+   "amount": -842303,
+   "bar": 4124
+  },
+  {
+   "date": "2024-11-01",
+   "action": "DEPOSIT",
+   "signal_close": 362.06,
+   "amount": 10000,
+   "bar": 4138
+  },
+  {
+   "date": "2024-11-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 362.06,
+   "amount": 5829,
+   "bar": 4138
+  },
+  {
+   "date": "2024-12-02",
+   "action": "DEPOSIT",
+   "signal_close": 364.34,
+   "amount": 10000,
+   "bar": 4159
+  },
+  {
+   "date": "2024-12-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 364.34,
+   "amount": 5843,
+   "bar": 4159
+  },
+  {
+   "date": "2025-01-02",
+   "action": "DEPOSIT",
+   "signal_close": 368.81,
+   "amount": 10000,
+   "bar": 4181
+  },
+  {
+   "date": "2025-01-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 368.81,
+   "amount": 5870,
+   "bar": 4181
+  },
+  {
+   "date": "2025-02-03",
+   "action": "DEPOSIT",
+   "signal_close": 371.3,
+   "amount": 10000,
+   "bar": 4196
+  },
+  {
+   "date": "2025-02-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 371.3,
+   "amount": 5885,
+   "bar": 4196
+  },
+  {
+   "date": "2025-03-03",
+   "action": "DEPOSIT",
+   "signal_close": 362.34,
+   "amount": 10000,
+   "bar": 4215
+  },
+  {
+   "date": "2025-03-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 362.34,
+   "amount": 5824,
+   "bar": 4215
+  },
+  {
+   "date": "2025-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 339.7,
+   "amount": 10000,
+   "bar": 4236
+  },
+  {
+   "date": "2025-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 339.7,
+   "amount": 5664,
+   "bar": 4236
+  },
+  {
+   "date": "2025-04-07",
+   "action": "加碼",
+   "signal_close": 305.21,
+   "amount": 1212104,
+   "bar": 4238
+  },
+  {
+   "date": "2025-05-02",
+   "action": "DEPOSIT",
+   "signal_close": 334.31,
+   "amount": 10000,
+   "bar": 4256
+  },
+  {
+   "date": "2025-05-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 334.31,
+   "amount": 7879,
+   "bar": 4256
+  },
+  {
+   "date": "2025-06-02",
+   "action": "DEPOSIT",
+   "signal_close": 338.93,
+   "amount": 10000,
+   "bar": 4276
+  },
+  {
+   "date": "2025-06-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 338.93,
+   "amount": 7900,
+   "bar": 4276
+  },
+  {
+   "date": "2025-06-18",
+   "action": "減碼",
+   "signal_close": 366.64,
+   "amount": -991569,
+   "bar": 4283
+  },
+  {
+   "date": "2025-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 374.89,
+   "amount": 10000,
+   "bar": 4292
+  },
+  {
+   "date": "2025-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 374.89,
+   "amount": 6474,
+   "bar": 4292
+  },
+  {
+   "date": "2025-08-01",
+   "action": "DEPOSIT",
+   "signal_close": 396.55,
+   "amount": 10000,
+   "bar": 4315
+  },
+  {
+   "date": "2025-08-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 396.55,
+   "amount": 6599,
+   "bar": 4315
+  },
+  {
+   "date": "2025-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 403.53,
+   "amount": 10000,
+   "bar": 4336
+  },
+  {
+   "date": "2025-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 403.53,
+   "amount": 6636,
+   "bar": 4336
+  },
+  {
+   "date": "2025-09-16",
+   "action": "減碼",
+   "signal_close": 440.39,
+   "amount": -956903,
+   "bar": 4347
+  },
+  {
+   "date": "2025-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 450.87,
+   "amount": 10000,
+   "bar": 4357
+  },
+  {
+   "date": "2025-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 450.87,
+   "amount": 5519,
+   "bar": 4357
+  },
+  {
+   "date": "2025-11-03",
+   "action": "DEPOSIT",
+   "signal_close": 497.82,
+   "amount": 10000,
+   "bar": 4377
+  },
+  {
+   "date": "2025-11-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 497.82,
+   "amount": 5761,
+   "bar": 4377
+  },
+  {
+   "date": "2025-12-01",
+   "action": "DEPOSIT",
+   "signal_close": 477.25,
+   "amount": 10000,
+   "bar": 4397
+  },
+  {
+   "date": "2025-12-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 477.25,
+   "amount": 5655,
+   "bar": 4397
+  },
+  {
+   "date": "2026-01-02",
+   "action": "DEPOSIT",
+   "signal_close": 519.55,
+   "amount": 10000,
+   "bar": 4419
+  },
+  {
+   "date": "2026-01-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 519.55,
+   "amount": 5861,
+   "bar": 4419
+  },
+  {
+   "date": "2026-01-05",
+   "action": "減碼",
+   "signal_close": 539.33,
+   "amount": -941894,
+   "bar": 4420
+  },
+  {
+   "date": "2026-02-02",
+   "action": "DEPOSIT",
+   "signal_close": 562.69,
+   "amount": 10000,
+   "bar": 4440
+  },
+  {
+   "date": "2026-02-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 562.69,
+   "amount": 4865,
+   "bar": 4440
+  },
+  {
+   "date": "2026-03-02",
+   "action": "DEPOSIT",
+   "signal_close": 632.33,
+   "amount": 10000,
+   "bar": 4452
+  },
+  {
+   "date": "2026-03-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 632.33,
+   "amount": 5156,
+   "bar": 4452
+  },
+  {
+   "date": "2026-04-01",
+   "action": "DEPOSIT",
+   "signal_close": 593.77,
+   "amount": 10000,
+   "bar": 4474
+  },
+  {
+   "date": "2026-04-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 593.77,
+   "amount": 4996,
+   "bar": 4474
+  },
+  {
+   "date": "2026-04-14",
+   "action": "減碼",
+   "signal_close": 653.97,
+   "amount": -916785,
+   "bar": 4481
+  },
+  {
+   "date": "2026-05-04",
+   "action": "DEPOSIT",
+   "signal_close": 744.48,
+   "amount": 10000,
+   "bar": 4494
+  },
+  {
+   "date": "2026-05-04",
+   "action": "CONTRIB_BUY",
+   "signal_close": 744.48,
+   "amount": 4515,
+   "bar": 4494
+  },
+  {
+   "date": "2026-05-25",
+   "action": "減碼",
+   "signal_close": 793.27,
+   "amount": -893253,
+   "bar": 4509
+  },
+  {
+   "date": "2026-06-01",
+   "action": "DEPOSIT",
+   "signal_close": 830.26,
+   "amount": 10000,
+   "bar": 4514
+  },
+  {
+   "date": "2026-06-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 830.26,
+   "amount": 3849,
+   "bar": 4514
+  },
+  {
+   "date": "2026-07-01",
+   "action": "DEPOSIT",
+   "signal_close": 860.56,
+   "amount": 10000,
+   "bar": 4535
+  },
+  {
+   "date": "2026-07-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 860.56,
+   "amount": 3933,
+   "bar": 4535
+  },
+  {
+   "date": "2026-08-03",
+   "action": "DEPOSIT",
+   "signal_close": 807.6,
+   "amount": 10000,
+   "bar": 4557
+  },
+  {
+   "date": "2026-08-03",
+   "action": "CONTRIB_BUY",
+   "signal_close": 807.6,
+   "amount": 3780,
+   "bar": 4557
+  },
+  {
+   "date": "2026-09-01",
+   "action": "DEPOSIT",
+   "signal_close": 858.67,
+   "amount": 10000,
+   "bar": 4578
+  },
+  {
+   "date": "2026-09-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 858.67,
+   "amount": 3923,
+   "bar": 4578
+  },
+  {
+   "date": "2026-10-01",
+   "action": "DEPOSIT",
+   "signal_close": 893.9,
+   "amount": 10000,
+   "bar": 4598
+  },
+  {
+   "date": "2026-10-01",
+   "action": "CONTRIB_BUY",
+   "signal_close": 893.9,
+   "amount": 4018,
+   "bar": 4598
+  },
+  {
+   "date": "2026-11-02",
+   "action": "DEPOSIT",
+   "signal_close": 824.22,
+   "amount": 10000,
+   "bar": 4617
+  },
+  {
+   "date": "2026-11-02",
+   "action": "CONTRIB_BUY",
+   "signal_close": 824.22,
+   "amount": 3823,
+   "bar": 4617
+  },
+  {
+   "date": "2026-11-20",
+   "action": "加碼",
+   "signal_close": 668.64,
+   "amount": 3025779,
+   "bar": 4631
+  }
+ ],
+ "samples": [
+  {
+   "bar": 0,
+   "equity": 49476.6631,
+   "weight": 0.4946913237
+  },
+  {
+   "bar": 50,
+   "equity": 72785.2302,
+   "weight": 0.7580499254
+  },
+  {
+   "bar": 100,
+   "equity": 103193.6316,
+   "weight": 0.6015683118
+  },
+  {
+   "bar": 150,
+   "equity": 117369.2613,
+   "weight": 0.5752675347
+  },
+  {
+   "bar": 200,
+   "equity": 108617.9714,
+   "weight": 0.4557344288
+  },
+  {
+   "bar": 250,
+   "equity": 141779.5974,
+   "weight": 0.470275579
+  },
+  {
+   "bar": 300,
+   "equity": 170116.3749,
+   "weight": 0.4927965652
+  },
+  {
+   "bar": 350,
+   "equity": 229976.8429,
+   "weight": 0.6220858857
+  },
+  {
+   "bar": 400,
+   "equity": 266554.2425,
+   "weight": 0.8228172606
+  },
+  {
+   "bar": 450,
+   "equity": 305822.8251,
+   "weight": 0.6735752339
+  },
+  {
+   "bar": 500,
+   "equity": 349605.9144,
+   "weight": 0.6663498546
+  },
+  {
+   "bar": 550,
+   "equity": 356522.5954,
+   "weight": 0.6729283788
+  },
+  {
+   "bar": 600,
+   "equity": 365924.03,
+   "weight": 0.6537045588
+  },
+  {
+   "bar": 650,
+   "equity": 412106.5418,
+   "weight": 0.6757009672
+  },
+  {
+   "bar": 700,
+   "equity": 447270.218,
+   "weight": 0.6863330955
+  },
+  {
+   "bar": 750,
+   "equity": 501874.7067,
+   "weight": 0.5708540415
+  },
+  {
+   "bar": 800,
+   "equity": 517525.1538,
+   "weight": 0.5580729412
+  },
+  {
+   "bar": 850,
+   "equity": 567037.8161,
+   "weight": 0.573108486
+  },
+  {
+   "bar": 900,
+   "equity": 548115.3702,
+   "weight": 0.7707895694
+  },
+  {
+   "bar": 950,
+   "equity": 565117.7401,
+   "weight": 0.7688888408
+  },
+  {
+   "bar": 1000,
+   "equity": 577258.812,
+   "weight": 0.7609926186
+  },
+  {
+   "bar": 1050,
+   "equity": 645720.9792,
+   "weight": 0.7789255692
+  },
+  {
+   "bar": 1100,
+   "equity": 609494.2682,
+   "weight": 0.7539201153
+  },
+  {
+   "bar": 1150,
+   "equity": 675645.6039,
+   "weight": 0.7705622575
+  },
+  {
+   "bar": 1200,
+   "equity": 688360.8097,
+   "weight": 0.767774059
+  },
+  {
+   "bar": 1250,
+   "equity": 761241.4333,
+   "weight": 0.7807213834
+  },
+  {
+   "bar": 1300,
+   "equity": 781935.6113,
+   "weight": 0.7805320825
+  },
+  {
+   "bar": 1350,
+   "equity": 828978.7264,
+   "weight": 0.7847906728
+  },
+  {
+   "bar": 1400,
+   "equity": 838001.2229,
+   "weight": 0.7815308192
+  },
+  {
+   "bar": 1450,
+   "equity": 907968.5486,
+   "weight": 0.6348793034
+  },
+  {
+   "bar": 1500,
+   "equity": 935064.6235,
+   "weight": 0.6330208405
+  },
+  {
+   "bar": 1550,
+   "equity": 997918.1076,
+   "weight": 0.6380109535
+  },
+  {
+   "bar": 1600,
+   "equity": 1053352.7395,
+   "weight": 0.6558669594
+  },
+  {
+   "bar": 1650,
+   "equity": 1126422.744,
+   "weight": 0.6715903006
+  },
+  {
+   "bar": 1700,
+   "equity": 1145584.8756,
+   "weight": 0.5311727449
+  },
+  {
+   "bar": 1750,
+   "equity": 1169385.0903,
+   "weight": 0.5318531264
+  },
+  {
+   "bar": 1800,
+   "equity": 1230679.3446,
+   "weight": 0.543143197
+  },
+  {
+   "bar": 1850,
+   "equity": 1245579.538,
+   "weight": 0.5404862235
+  },
+  {
+   "bar": 1900,
+   "equity": 1221062.8005,
+   "weight": 0.7613736326
+  },
+  {
+   "bar": 1950,
+   "equity": 1280242.9792,
+   "weight": 0.7664352615
+  },
+  {
+   "bar": 2000,
+   "equity": 1209871.2361,
+   "weight": 0.7484309555
+  },
+  {
+   "bar": 2050,
+   "equity": 1364702.9018,
+   "weight": 0.7713470728
+  },
+  {
+   "bar": 2100,
+   "equity": 1377492.3968,
+   "weight": 0.7696126297
+  },
+  {
+   "bar": 2150,
+   "equity": 1535120.1055,
+   "weight": 0.634689389
+  },
+  {
+   "bar": 2200,
+   "equity": 1551190.5674,
+   "weight": 0.6330909559
+  },
+  {
+   "bar": 2250,
+   "equity": 1623813.9836,
+   "weight": 0.6421246512
+  },
+  {
+   "bar": 2300,
+   "equity": 1672523.9295,
+   "weight": 0.6476398018
+  },
+  {
+   "bar": 2350,
+   "equity": 1810291.9787,
+   "weight": 0.5338956281
+  },
+  {
+   "bar": 2400,
+   "equity": 1858954.8256,
+   "weight": 0.5402552479
+  },
+  {
+   "bar": 2450,
+   "equity": 1915666.5022,
+   "weight": 0.5482073114
+  },
+  {
+   "bar": 2500,
+   "equity": 1955146.2656,
+   "weight": 0.5494690274
+  },
+  {
+   "bar": 2550,
+   "equity": 1920075.2739,
+   "weight": 0.5355831514
+  },
+  {
+   "bar": 2600,
+   "equity": 1994377.834,
+   "weight": 0.5450705081
+  },
+  {
+   "bar": 2650,
+   "equity": 2064311.0589,
+   "weight": 0.5553289608
+  },
+  {
+   "bar": 2700,
+   "equity": 1973287.3041,
+   "weight": 0.529304274
+  },
+  {
+   "bar": 2750,
+   "equity": 2016077.8746,
+   "weight": 0.5313547193
+  },
+  {
+   "bar": 2800,
+   "equity": 2157146.6836,
+   "weight": 0.5548050336
+  },
+  {
+   "bar": 2850,
+   "equity": 2174308.399,
+   "weight": 0.5532732139
+  },
+  {
+   "bar": 2900,
+   "equity": 2233294.301,
+   "weight": 0.5602057687
+  },
+  {
+   "bar": 2950,
+   "equity": 2389850.9167,
+   "weight": 0.4700182859
+  },
+  {
+   "bar": 3000,
+   "equity": 2394744.2863,
+   "weight": 0.463389879
+  },
+  {
+   "bar": 3050,
+   "equity": 2492441.0944,
+   "weight": 0.6970303236
+  },
+  {
+   "bar": 3100,
+   "equity": 2955136.787,
+   "weight": 0.5952852191
+  },
+  {
+   "bar": 3150,
+   "equity": 3032117.0584,
+   "weight": 0.6007515549
+  },
+  {
+   "bar": 3200,
+   "equity": 3261293.1681,
+   "weight": 0.6256555085
+  },
+  {
+   "bar": 3250,
+   "equity": 3583209.1249,
+   "weight": 0.5352645704
+  },
+  {
+   "bar": 3300,
+   "equity": 3601920.5344,
+   "weight": 0.5342040163
+  },
+  {
+   "bar": 3350,
+   "equity": 3709933.1126,
+   "weight": 0.5431538555
+  },
+  {
+   "bar": 3400,
+   "equity": 3683923.5566,
+   "weight": 0.5365176409
+  },
+  {
+   "bar": 3450,
+   "equity": 3828495.6955,
+   "weight": 0.5507373114
+  },
+  {
+   "bar": 3500,
+   "equity": 3807062.8261,
+   "weight": 0.4308184621
+  },
+  {
+   "bar": 3550,
+   "equity": 3757424.6095,
+   "weight": 0.4164269847
+  },
+  {
+   "bar": 3600,
+   "equity": 3694793.3087,
+   "weight": 0.4031914804
+  },
+  {
+   "bar": 3650,
+   "equity": 3452207.5571,
+   "weight": 0.3563900561
+  },
+  {
+   "bar": 3700,
+   "equity": 3638390.4024,
+   "weight": 0.381950383
+  },
+  {
+   "bar": 3750,
+   "equity": 3876906.2892,
+   "weight": 0.7083931634
+  },
+  {
+   "bar": 3800,
+   "equity": 4106621.2272,
+   "weight": 0.7220373544
+  },
+  {
+   "bar": 3850,
+   "equity": 4125283.7667,
+   "weight": 0.7214131735
+  },
+  {
+   "bar": 3900,
+   "equity": 4146190.6975,
+   "weight": 0.7202154362
+  },
+  {
+   "bar": 3950,
+   "equity": 4284842.8574,
+   "weight": 0.5774891
+  },
+  {
+   "bar": 4000,
+   "equity": 4992241.6941,
+   "weight": 0.5095886975
+  },
+  {
+   "bar": 4050,
+   "equity": 5418175.3189,
+   "weight": 0.5454333518
+  },
+  {
+   "bar": 4100,
+   "equity": 5483047.9632,
+   "weight": 0.7184422077
+  },
+  {
+   "bar": 4150,
+   "equity": 5771528.0059,
+   "weight": 0.5850452024
+  },
+  {
+   "bar": 4200,
+   "equity": 5965612.6939,
+   "weight": 0.5956711919
+  },
+  {
+   "bar": 4250,
+   "equity": 5441245.5107,
+   "weight": 0.7771322594
+  },
+  {
+   "bar": 4300,
+   "equity": 6354939.2215,
+   "weight": 0.6518207651
+  },
+  {
+   "bar": 4350,
+   "equity": 7020425.7301,
+   "weight": 0.5472499025
+  },
+  {
+   "bar": 4400,
+   "equity": 7407316.9521,
+   "weight": 0.5682840779
+  },
+  {
+   "bar": 4450,
+   "equity": 8617236.3676,
+   "weight": 0.5179219083
+  },
+  {
+   "bar": 4500,
+   "equity": 9384235.3921,
+   "weight": 0.4572826841
+  },
+  {
+   "bar": 4550,
+   "equity": 9728024.2079,
+   "weight": 0.382422064
+  },
+  {
+   "bar": 4600,
+   "equity": 10202347.1165,
+   "weight": 0.4081772564
+  }
+ ],
+ "final": {
+  "equity": 9656242.2492,
+  "weight": 0.6865886372,
+  "bars": 4637
+ }
+}

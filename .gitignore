@@ -1,0 +1,13 @@
+google-services.json
+firebase.json
+oauth.json
+signing/
+keys/
+dist/
+.impeccable/review/
+android/.gradle/
+android/**/build/
+desktop/target/
+*.part
+__pycache__/
+tools/env_files.local.txt

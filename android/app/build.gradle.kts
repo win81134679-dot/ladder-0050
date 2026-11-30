@@ -44,8 +44,8 @@ android {
     applicationId = "app.ladder"
     minSdk = 29
     targetSdk = 36
-    versionCode = 12
-    versionName = "0.2.10"
+    versionCode = 13
+    versionName = "0.2.11"
     buildConfigField("String", "UPDATE_REPO", "\"win81134679-dot/ladder-0050\"")
     buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${firebase.first}\"")
     buildConfigField("String", "FIREBASE_API_KEY", "\"${firebase.second}\"")

@@ -113,22 +113,37 @@ private fun RingBlock(s: WatchSummary) {
   val h = s.holdings
   val guardActive = s.guard?.active == true
   Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    Ring(h.weight, h.weightText, dashed = h.isEntryPlan, guard = guardActive, halo = s.due?.tone?.let(WatchColors::tone))
-    h.pnlPctText?.let { Text("未實現損益$NB$it", style = MaterialTheme.typography.labelMedium.merge(Tnum), color = pnlColor(h.pnl)) }
+    val pct = h.pnlPctText
+    // 環的弧線一律是持股；有未實現損益 % 時中央大字放它、持股 % 改到環下那行（使用者 2026-11-30：「字對調 圓圈不動 圓圈是+-?% 未實現損益」）。
+    Ring(
+      h.weight, pct ?: h.weightText, dashed = h.isEntryPlan, guard = guardActive, halo = s.due?.tone?.let(WatchColors::tone),
+      labelColor = if (pct != null) pnlColor(h.pnl) else Color.Unspecified,
+      description = pct?.let { "未實現損益 $it，股票 ${h.weightText}" } ?: "股票 ${h.weightText}",
+    )
+    if (pct != null) Text("持股$NB${h.weightText}", style = MaterialTheme.typography.labelMedium.merge(Tnum))
     Text(h.basisShort, style = MaterialTheme.typography.labelSmall.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("總資產$NB${h.equityText}", style = MaterialTheme.typography.labelMedium.merge(Tnum))
-    h.pnlText?.let { Text(it, style = MaterialTheme.typography.labelMedium.merge(Tnum), color = pnlColor(h.pnl)) }
+    if (pct == null) h.pnlText?.let { Text(it, style = MaterialTheme.typography.labelMedium.merge(Tnum), color = pnlColor(h.pnl)) }
     if (h.isEntryPlan) Text("今天進場試算", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
   }
 }
 
 /** 手機的持股環縮小版：實線段＝股票、空段＝預備金；虛線＝進場試算；保護中淡紫；到價那天外面多一圈方向色。 */
 @Composable
-private fun Ring(weight: Double, label: String, dashed: Boolean, guard: Boolean, halo: Color?, size: Dp = 84.dp) {
+private fun Ring(
+  weight: Double,
+  label: String,
+  dashed: Boolean,
+  guard: Boolean,
+  halo: Color?,
+  size: Dp = 84.dp,
+  labelColor: Color = Color.Unspecified,
+  description: String = "股票 $label",
+) {
   val track = MaterialTheme.colorScheme.secondaryContainer
   val fill = if (guard) Color(WatchColors.GUARD) else MaterialTheme.colorScheme.primary
   val sweep = weight.coerceIn(0.0, 1.0).toFloat() * 360f
-  Box(Modifier.size(size).semantics { contentDescription = "股票 $label" }, contentAlignment = Alignment.Center) {
+  Box(Modifier.size(size).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
     Canvas(Modifier.size(size)) {
       val stroke = this.size.minDimension * 0.1f
       val inset = stroke / 2 + (if (halo != null) stroke * 0.9f else 0f)
@@ -139,7 +154,7 @@ private fun Ring(weight: Double, label: String, dashed: Boolean, guard: Boolean,
       drawArc(track, 0f, 360f, false, tl, arc, style = Stroke(stroke, pathEffect = effect))
       if (sweep > 0f) drawArc(fill, -90f, sweep, false, tl, arc, style = Stroke(stroke, cap = StrokeCap.Round, pathEffect = effect))
     }
-    Text(label, style = MaterialTheme.typography.titleLarge.merge(Tnum), fontWeight = FontWeight.Bold)
+    Text(label, style = MaterialTheme.typography.titleLarge.merge(Tnum), fontWeight = FontWeight.Bold, color = labelColor)
   }
 }
 

@@ -94,7 +94,8 @@ fn position_card(app: &App, ui: &mut Ui, p: &Palette) {
             return;
         }
     };
-    let price = app.bars.last().map(|b| b.raw_close).unwrap_or(pos.avg_cost);
+    let val = app.valuation();
+    let price = val.map_or(pos.avg_cost, |v| v.price);
     let value = pos.shares * price;
     let unreal = pos.unrealized_pnl(price);
     let pnl_color = |x: f64| {
@@ -111,8 +112,8 @@ fn position_card(app: &App, ui: &mut Ui, p: &Palette) {
         ui.horizontal(|ui| {
             ui.label(bold("持倉", 17.0, p.on_surface));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if let Some(d) = app.bars.last().map(|b| b.date) {
-                    ui.label(text(format!("市值用 {d} 收盤 {}", fmt::price(price)), 12.5, p.on_surface_variant));
+                if let Some(v) = val {
+                    ui.label(text(v.note(), 12.5, p.on_surface_variant));
                 }
             });
         });

@@ -1,5 +1,5 @@
 //! 什麼時候自己去抓：FinLab 每天一次（設定的時間之後、還沒有今天的資料才抓，沒出資料每小時重試、最多 3 次）；
-//! 盤中現價只在開程式、尾盤 13:15 與 13:20 各問一次（不輪詢），手動按至少隔一分鐘。全部用台北時間。
+//! 盤中現價開著程式時盤中每 60 秒問一次（13:15、13:20 的尾盤預警照舊會問），手動按至少隔一分鐘。全部用台北時間。
 
 use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, NaiveDateTime, NaiveTime, Utc, Weekday};
 use serde::{Deserialize, Serialize};
@@ -95,13 +95,27 @@ pub fn in_session(now: NaiveDateTime) -> bool {
 /// 尾盤預警的兩個時間點（使用者 2026-11-30：「最好是13:15提醒 20再次提醒」）。
 pub const QUOTE_SLOTS: [(u32, u32); 2] = [(13, 15), (13, 20)];
 
-/// 盤中、而且這次開程式還沒問過今天的，或剛跨過 13:15／13:20。
+/// 盤中每隔這麼多秒問一次。
+pub const QUOTE_POLL_SECS: i64 = 60;
+
+/// 盤中、而且今天還沒問過、離上次問滿 60 秒，或剛跨過 13:15／13:20。
 pub fn quote_due(now: NaiveDateTime, last: Option<NaiveDateTime>) -> bool {
     if !in_session(now) {
         return false;
     }
     let Some(last) = last.filter(|l| l.date() == now.date()) else { return true };
-    QUOTE_SLOTS.iter().map(|&(h, m)| hm(h, m)).any(|s| last.time() < s && s <= now.time())
+    now - last >= Duration::seconds(QUOTE_POLL_SECS) || QUOTE_SLOTS.iter().map(|&(h, m)| hm(h, m)).any(|s| last.time() < s && s <= now.time())
+}
+
+/// 距離下一次該問還要多久，拿去排 `request_repaint_after`；不在盤中回 `None`（開盤由原本的定時醒來接手）。
+pub fn quote_wait(now: NaiveDateTime, last: Option<NaiveDateTime>) -> Option<std::time::Duration> {
+    if !in_session(now) {
+        return None;
+    }
+    let Some(last) = last.filter(|l| l.date() == now.date()) else { return Some(std::time::Duration::ZERO) };
+    let slot = QUOTE_SLOTS.iter().map(|&(h, m)| now.date().and_time(hm(h, m))).filter(|s| *s > last && *s >= now).min();
+    let next = (last + Duration::seconds(QUOTE_POLL_SECS)).min(slot.unwrap_or(NaiveDateTime::MAX));
+    Some((next - now).to_std().unwrap_or_default())
 }
 
 pub const MANUAL_QUOTE_GAP_SECS: i64 = 60;
@@ -155,15 +169,36 @@ mod tests {
         assert_eq!(next_fetch_text(at("2026-11-30 17:10"), true, five, Some(d("2026-11-27")), &tried), "下次 今天 18:00");
     }
 
+    fn at_s(s: &str) -> NaiveDateTime {
+        NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").unwrap()
+    }
+
     #[test]
-    fn quote_is_asked_on_open_and_at_the_two_closing_slots_only() {
+    fn quote_is_asked_on_open_then_every_sixty_seconds_during_the_session() {
         assert!(!quote_due(at("2026-11-30 08:59"), None), "開盤前");
         assert!(quote_due(at("2026-11-30 10:00"), None), "開程式時問一次");
-        assert!(!quote_due(at("2026-11-30 13:14"), Some(at("2026-11-30 10:00"))), "不輪詢");
-        assert!(quote_due(at("2026-11-30 13:15"), Some(at("2026-11-30 10:00"))));
-        assert!(!quote_due(at("2026-11-30 13:17"), Some(at("2026-11-30 13:15"))));
-        assert!(quote_due(at("2026-11-30 13:21"), Some(at("2026-11-30 13:15"))));
+        assert!(!quote_due(at_s("2026-11-30 10:00:59"), Some(at("2026-11-30 10:00"))), "不滿 60 秒不問");
+        assert!(quote_due(at_s("2026-11-30 10:01:00"), Some(at("2026-11-30 10:00"))));
+        assert!(quote_due(at("2026-11-30 10:00"), Some(at("2026-11-29 13:20"))), "上次是昨天");
         assert!(!quote_due(at("2026-11-30 13:31"), Some(at("2026-11-30 13:20"))), "收盤後");
+        assert!(quote_due(at_s("2026-11-30 13:30:00"), Some(at_s("2026-11-30 13:29:00"))), "13:30 還算盤中");
         assert!(!quote_due(at("2026-11-29 10:00"), None), "週日");
+    }
+
+    #[test]
+    fn the_two_closing_slots_still_fire_even_inside_the_sixty_seconds() {
+        assert!(quote_due(at_s("2026-11-30 13:15:00"), Some(at_s("2026-11-30 13:14:40"))), "跨過 13:15");
+        assert!(!quote_due(at_s("2026-11-30 13:15:30"), Some(at_s("2026-11-30 13:15:00"))), "13:15 問過就不重複");
+        assert!(quote_due(at_s("2026-11-30 13:20:00"), Some(at_s("2026-11-30 13:19:30"))), "跨過 13:20");
+    }
+
+    #[test]
+    fn the_next_wake_is_exact_so_the_screen_is_not_redrawn_in_between() {
+        use std::time::Duration as D;
+        assert_eq!(quote_wait(at("2026-11-30 08:00"), None), None);
+        assert_eq!(quote_wait(at("2026-11-30 10:00"), None), Some(D::ZERO));
+        assert_eq!(quote_wait(at_s("2026-11-30 10:00:20"), Some(at("2026-11-30 10:00"))), Some(D::from_secs(40)));
+        assert_eq!(quote_wait(at_s("2026-11-30 13:14:50"), Some(at_s("2026-11-30 13:14:30"))), Some(D::from_secs(10)), "13:15 比 60 秒更早到");
+        assert_eq!(quote_wait(at("2026-11-30 13:31"), Some(at("2026-11-30 13:20"))), None);
     }
 }

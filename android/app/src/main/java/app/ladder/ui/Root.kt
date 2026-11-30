@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ladder.R
+import app.ladder.Opening
 import app.ladder.Side
 import app.ladder.TradeKind
 import app.ladder.sync.SyncOutcome
@@ -40,8 +41,11 @@ enum class Screen(val label: String, @DrawableRes val icon: Int) {
   SETTINGS("設定", R.drawable.ic_tune),
 }
 
-/** 從首頁「我買了」帶到帳戶頁記成交表單的預填；[pendingId] 是入金待買那筆，記完要清掉。 */
-data class TradeDraft(val kind: TradeKind, val side: Side, val shares: Long, val pendingId: String? = null)
+/**
+ * 從首頁「我買了」帶到帳戶頁記成交表單的預填；[pendingId] 是入金待買那筆，記完要清掉。
+ * [openingOnSave]＝進場卡帶來的期初，送出成交時才跟成交一起存；取消表單就什麼都不改。
+ */
+data class TradeDraft(val kind: TradeKind, val side: Side, val shares: Long, val pendingId: String? = null, val openingOnSave: Opening? = null)
 
 @Composable
 fun LadderRoot(model: AppModel, initial: Screen = Screen.HOME) {

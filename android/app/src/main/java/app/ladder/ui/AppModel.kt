@@ -36,6 +36,7 @@ import java.time.Instant
 import java.time.LocalDate
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -136,6 +137,17 @@ class AppModel(
     }
   }
 
+  /**
+   * 前景才跑：呼叫端放在 RESUMED 生命週期裡，離開前景協程就被取消，背景不抓。一進來先抓一次，之後每 [periodMs] 抓一次；
+   * 盤中時段以外 [refreshQuote] 不打 API，只是把舊價清掉。
+   */
+  suspend fun pollQuote(periodMs: Long = QUOTE_POLL_MS) {
+    while (true) {
+      refreshQuote()
+      delay(periodMs)
+    }
+  }
+
   /** 設定頁「測試連線」。 */
   suspend fun probeFinLab(): String = try {
     val s = market.probe()
@@ -161,6 +173,8 @@ class AppModel(
   }
 
   companion object {
+    const val QUOTE_POLL_MS = 60_000L
+
     /** 錯誤只取類型與狀態碼，不帶原文（原文可能夾著網址參數）。 */
     fun fetchReason(e: Exception): String = when (e) {
       is IllegalArgumentException -> "還沒填 FinLab token"
@@ -225,6 +239,10 @@ fun plan(bars: List<Bar>, rules: Rules, sim: SimSetup, opening: Opening, trades:
 }
 
 private val Account0 = Account()
+
+/** 估「現在部位」用的 (股數, 預備金)：真實帳戶是持倉，沒填帳戶時是進場試算那一組；都沒有回 null。 */
+fun Plan.holdings(): Pair<Double, Double>? =
+  if (real && position != null) position.shares to position.cash else step.entry?.let { it.shares.toDouble() to it.cashLeft }
 
 /** 入金分配的預覽：照政策買多少股（四捨五入到 1 股）、預估手續費 [fee]，其餘 [toCash]＝金額−股數×收盤−預估費進預備金。 */
 data class DepositSplit(val shares: Long, val buyAmount: Double, val fee: Double, val toCash: Double, val weight: Double)

@@ -14,6 +14,18 @@ import app.ladder.update.UpdateError
 
 /** 給人看的名稱與說明；正本在 docs/畫面.md。 */
 object Texts {
+  private val HM = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+
+  /** 持股環與持倉卡下方那一行：這些數字是用哪個價算的。 */
+  fun valuationNote(v: app.ladder.engine.Valuation): String = when (val b = v.basis) {
+    is app.ladder.engine.PriceBasis.Intraday ->
+      "依盤中${Fmt.NB}${Fmt.price(v.price)}（${if (b.source == app.ladder.quote.QuoteSource.FUGLE) "富果" else "證交所"}${Fmt.NB}${b.at.atZone(app.ladder.quote.IntradayQuote.TAIPEI).format(HM)}）"
+    is app.ladder.engine.PriceBasis.Close -> "依${Fmt.NB}${b.date.drop(5)}${Fmt.NB}收盤"
+  }
+
+  /** 進場卡開記成交表單時表單上方那一行：說清楚送出才會存期初。 */
+  fun openingOnSaveNote(o: app.ladder.Opening): String = "送出後期初設成${Fmt.NB}${o.date.drop(5)}、預備金${Fmt.NB}${Fmt.wan(o.cash)}"
+
   fun kind(k: TradeKind): String = when (k) {
     TradeKind.ADD -> "加碼"
     TradeKind.CUT -> "減碼"

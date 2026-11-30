@@ -51,6 +51,10 @@ import app.ladder.Position
 import app.ladder.RefMode
 import app.ladder.Trade
 import app.ladder.engine.Ledger
+import app.ladder.engine.PriceBasis
+import app.ladder.engine.Valuation
+import app.ladder.engine.mark
+import app.ladder.engine.valuationPrice
 import app.ladder.engine.LedgerException
 import app.ladder.quote.IntradayQuote
 import kotlinx.coroutines.launch
@@ -71,6 +75,7 @@ fun AccountScreen(model: AppModel, draft: TradeDraft?, onDraftConsumed: () -> Un
   val trades by model.store.trades.collectAsStateWithLifecycle()
   val moves by model.store.cashMoves.collectAsStateWithLifecycle()
   val snap by model.snapshot.collectAsStateWithLifecycle()
+  val quote by model.quote.collectAsStateWithLifecycle()
   val bars: List<Bar> = snap?.bars ?: emptyList()
   val close = bars.lastOrNull()?.rawClose
   val result = remember(bars, rules, opening, trades, moves) { runCatching { Ledger.position(opening, trades, moves, rules, bars) } }
@@ -104,7 +109,7 @@ fun AccountScreen(model: AppModel, draft: TradeDraft?, onDraftConsumed: () -> Un
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         item {
-          if (pos != null) PositionCard(pos, close) else ErrorCard(result.exceptionOrNull()?.message ?: "成交簿有誤")
+          if (pos != null) PositionCard(pos, bars.lastOrNull()?.let { valuationPrice(quote.quote, it, model.clock()) }) else ErrorCard(result.exceptionOrNull()?.message ?: "成交簿有誤")
         }
         item {
           FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -153,13 +158,15 @@ fun AccountScreen(model: AppModel, draft: TradeDraft?, onDraftConsumed: () -> Un
       mode = s.mode,
       bars = bars,
       rules = rules,
-      opening = opening,
+      opening = (s.mode as? TradeSheetMode.New)?.draft?.openingOnSave ?: opening,
+      openingNote = (s.mode as? TradeSheetMode.New)?.draft?.openingOnSave?.let { Texts.openingOnSaveNote(it) },
       trades = trades,
       moves = moves,
       today = today,
       onDismiss = { sheet = null },
       onSave = { t, pendingId ->
-        model.store.upsertTrade(t)
+        val entryOpening = (s.mode as? TradeSheetMode.New)?.draft?.openingOnSave
+        if (entryOpening != null) model.store.recordEntry(entryOpening, t) else model.store.upsertTrade(t)
         if (t.kind == app.ladder.TradeKind.CONTRIB_BUY) {
           val pending = model.store.pendingBuys.value
           (pendingId ?: pending.firstOrNull()?.id)?.let { model.store.removePendingBuy(it) }
@@ -183,7 +190,7 @@ fun AccountScreen(model: AppModel, draft: TradeDraft?, onDraftConsumed: () -> Un
         sheet = null
       },
     )
-    AccountSheet.Opening -> OpeningSheet(opening, showRef = rules.refMode == RefMode.MY_FILL_PRICE, onDismiss = { sheet = null }, onSave = {
+    AccountSheet.Opening -> OpeningSheet(opening, showRef = rules.refMode == RefMode.MY_FILL_PRICE, tradeCount = trades.size, onDismiss = { sheet = null }, onSave = {
       model.store.setOpening(it)
       sheet = null
     })
@@ -213,22 +220,27 @@ private fun ErrorCard(message: String) {
 }
 
 @Composable
-private fun PositionCard(pos: Position, close: Double?) {
+private fun PositionCard(pos: Position, valuation: Valuation?) {
   Card(Modifier.fillMaxWidth().testTag("position-card"), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
     Column(Modifier.padding(16.dp)) {
       Row(verticalAlignment = Alignment.Bottom) {
         Text(Fmt.sh(pos.shares), style = MaterialTheme.typography.headlineMedium.merge(Tnum), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         Text("平均成本${Fmt.NB}${Fmt.price(pos.avgCost)}", style = MaterialTheme.typography.bodyLarge.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
+      if (valuation != null) {
+        Text(Texts.valuationNote(valuation), Modifier.testTag("valuation-note"), style = MaterialTheme.typography.bodySmall.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
       HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-      if (close != null) {
-        val mv = pos.marketValue(close)
-        val un = pos.unrealizedPnl(close)
+      if (valuation != null) {
+        val m = mark(pos.shares, pos.cash, valuation.price)
+        val un = pos.unrealizedPnl(valuation.price)
         val unPct = if (pos.costBasis > 0) un / pos.costBasis else 0.0
+        val basisWord = if (valuation.basis is PriceBasis.Intraday) "盤中" else "收盤"
         // 帳戶頁一律寫完整數字，「萬」只用在首頁摘要。
-        StatRow("市值（收盤${Fmt.NB}${Fmt.price(close)}）", Fmt.money(mv))
+        StatRow("市值（$basisWord${Fmt.NB}${Fmt.price(valuation.price)}）", Fmt.money(m.stockValue))
         StatRow("未實現損益", "${Fmt.signedMoney(un)}（${Fmt.pct(unPct, sign = true)}）", valueColor = pnlColor(un))
-        StatRow("總資產", Fmt.money(mv + pos.cash))
+        StatRow("總資產", Fmt.money(m.equity))
+        StatRow("持股比例", Fmt.pct(m.weight))
       } else {
         StatRow("市值", "還沒有行情")
       }

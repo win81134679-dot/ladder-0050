@@ -342,7 +342,7 @@ class ScreenBehaviorTest {
     compose.onNodeWithText("收盤${NB}90.00${NB}以下", substring = true).assertDoesNotExist()
   }
 
-  @Test fun `帳戶沒填，首頁是今天進場的試算，按我照這個進場了才寫期初並開記成交表單`() {
+  @Test fun `帳戶沒填，首頁是今天進場的試算，按我照這個進場了只開記成交表單、不動期初`() {
     val env = envUnset()
     compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model) } }
     compose.waitForIdle()
@@ -350,16 +350,93 @@ class ScreenBehaviorTest {
     compose.onNodeWithTag("entry-card").assertExists()
     compose.onNodeWithText(Fmt.keep("下個交易日（週一${NB}11-30）開盤買 ${Fmt.sh(e.shares)}"), substring = true).assertExists()
     compose.onNodeWithText("投入金額到設定〈模擬帳戶〉改。").assertExists()
-    assertEquals(0.0, env.store.opening.value.cash, 0.0)
+    assertEquals(Opening(), env.store.opening.value)
 
     compose.onNodeWithTag("entry-confirm").performScrollTo().performClick()
     compose.waitForIdle()
-    val o = env.store.opening.value
-    assertEquals("2026-11-27", o.date)
-    assertEquals(0.0, o.shares, 0.0)
-    assertEquals(50_000.0, o.cash, 0.0)
+    assertEquals("按下去還沒送出，期初不能動", Opening(), env.store.opening.value)
+    compose.onNodeWithText(Fmt.keep("送出後期初設成${NB}11-27、預備金${NB}5.0${NB}萬"), substring = true).assertExists()
     assertEquals(e.shares.toString(), compose.onNodeWithTag("trade-shares").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
     assertEquals("", compose.onNodeWithTag("trade-price").fetchSemanticsNode().config[SemanticsProperties.EditableText].text)
+  }
+
+  @Test fun `按我照這個進場了再取消表單，期初跟成交都沒變、進場卡還在`() {
+    val env = envUnset()
+    compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model) } }
+    compose.waitForIdle()
+    compose.onNodeWithTag("entry-confirm").performScrollTo().performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("取消").performClick()
+    compose.waitForIdle()
+    assertEquals(Opening(), env.store.opening.value)
+    assertTrue(env.store.trades.value.isEmpty())
+
+    compose.onNodeWithText("下一步").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("entry-card").assertExists()
+  }
+
+  @Test fun `按我照這個進場了、送出成交，期初與成交一起存好，進場卡消失`() {
+    val env = envUnset()
+    compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model) } }
+    compose.waitForIdle()
+    val e = Engine.nextStep(ShotBars.bars, env.store.rules.value, env.store.sim.value, app.ladder.Account()).entry!!
+    compose.onNodeWithTag("entry-confirm").performScrollTo().performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("trade-price").performTextReplacement("92.4")
+    compose.waitForIdle()
+    compose.onNodeWithTag("sheet-save").performClick()
+    compose.waitForIdle()
+    assertEquals(Opening("2026-11-27", 0.0, 0.0, 50_000.0, 0.0), env.store.opening.value)
+    val t = env.store.trades.value.single()
+    assertEquals(TradeKind.CONTRIB_BUY, t.kind)
+    assertEquals(e.shares.toDouble(), t.shares, 0.0)
+
+    compose.onNodeWithText("下一步").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("entry-card").assertDoesNotExist()
+  }
+
+  @Test fun `清除期初：沒成交就直接清，首頁的進場卡回來`() {
+    val env = envUnset()
+    env.store.setOpening(Opening("2026-11-27", 0.0, 0.0, 50_000.0, 0.0))
+    compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model, initial = Screen.ACCOUNT) } }
+    compose.waitForIdle()
+    compose.onNodeWithText("期初持倉").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("清除期初").performClick()
+    compose.waitForIdle()
+    assertEquals(Opening(), env.store.opening.value)
+
+    compose.onNodeWithText("下一步").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("entry-card").assertExists()
+  }
+
+  @Test fun `清除期初：有成交時先問，取消不動、確定只清期初`() {
+    val env = envUnset()
+    val opening = Opening("2026-11-27", 0.0, 0.0, 50_000.0, 0.0)
+    env.store.setOpening(opening)
+    env.store.upsertTrade(Trade("t1", "2026-11-27", Side.BUY, 100.0, 92.0, kind = TradeKind.CONTRIB_BUY))
+    compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model, initial = Screen.ACCOUNT) } }
+    compose.waitForIdle()
+    compose.onNodeWithText("期初持倉").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("清除期初").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("成交簿還有 1 筆，只清期初？", substring = true).assertExists()
+    assertEquals("還沒按確定", opening, env.store.opening.value)
+
+    compose.onNodeWithTag("clear-opening-cancel").performClick()
+    compose.waitForIdle()
+    assertEquals(opening, env.store.opening.value)
+
+    compose.onNodeWithText("清除期初").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("clear-opening-confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(Opening(), env.store.opening.value)
+    assertEquals(1, env.store.trades.value.size)
   }
 
   @Test fun `帳戶有填就沒有進場卡，距上次寫訊號`() {

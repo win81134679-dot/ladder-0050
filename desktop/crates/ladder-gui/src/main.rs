@@ -15,6 +15,7 @@ mod store;
 mod task;
 mod theme;
 mod ui;
+mod valuation;
 mod widgets;
 
 use std::io::Write as _;

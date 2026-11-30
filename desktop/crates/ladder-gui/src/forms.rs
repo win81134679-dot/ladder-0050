@@ -56,6 +56,8 @@ pub struct TradeForm {
     pub id: Option<String>,
     /// 從「入金待買」橫幅進來的，存成功後要清掉的那一筆待買。
     pub pending_id: Option<String>,
+    /// 從首頁進場卡進來的：送出這筆成交時才一起存成期初，取消就什麼都不改。
+    pub entry_opening: Option<Opening>,
     pub kind: TradeKind,
     pub side: Side,
     pub date: String,
@@ -79,6 +81,7 @@ impl TradeForm {
         TradeForm {
             id: None,
             pending_id: None,
+            entry_opening: None,
             kind,
             side: default_side(kind),
             date: today.to_string(),
@@ -100,6 +103,7 @@ impl TradeForm {
         TradeForm {
             id: Some(t.id.clone()),
             pending_id: None,
+            entry_opening: None,
             kind: t.kind,
             side: t.side,
             date: t.date.to_string(),
@@ -307,6 +311,8 @@ pub struct OpeningForm {
     pub cash: String,
     /// 空白＝那天收盤。
     pub ref_price: String,
+    /// 按了「清除期初」但成交簿還有資料，正在等使用者確認。
+    pub confirm_clear: bool,
 }
 
 impl OpeningForm {
@@ -318,6 +324,7 @@ impl OpeningForm {
             avg_cost: if o.avg_cost > 0.0 { format!("{:.2}", o.avg_cost) } else { String::new() },
             cash: n(o.cash),
             ref_price: if o.ref_price > 0.0 { format!("{:.2}", o.ref_price) } else { String::new() },
+            confirm_clear: false,
         }
     }
 

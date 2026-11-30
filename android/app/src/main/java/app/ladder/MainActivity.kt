@@ -9,6 +9,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import app.ladder.ui.LadderAppTheme
 import app.ladder.ui.LadderRoot
 import kotlinx.coroutines.launch
@@ -26,12 +29,12 @@ class MainActivity : ComponentActivity() {
       askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
     setContent { LadderAppTheme { LadderRoot(model) } }
+    lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.RESUMED) { model.pollQuote() } }
   }
 
   override fun onResume() {
     super.onResume()
     val app = application as LadderApp
-    app.uiModel.refreshQuote()
     app.appScope.launch { app.autoSync.onForeground() }
   }
 

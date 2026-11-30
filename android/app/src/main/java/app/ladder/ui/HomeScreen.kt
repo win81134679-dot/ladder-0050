@@ -48,6 +48,10 @@ import app.ladder.R
 import app.ladder.Side
 import app.ladder.TradeKind
 import app.ladder.data.MarketSnapshot
+import app.ladder.engine.Marked
+import app.ladder.engine.Valuation
+import app.ladder.engine.mark
+import app.ladder.engine.valuationPrice
 import app.ladder.quote.IntradayQuote
 import app.ladder.quote.QuoteKind
 import app.ladder.quote.QuoteSource
@@ -106,11 +110,11 @@ fun HomeScreen(model: AppModel, onRecord: (TradeDraft) -> Unit, onOpenSettings: 
               }
               val today = model.clock().atZone(IntradayQuote.TAIPEI).toLocalDate()
               pending.forEach { b -> PendingBanner(b, today) { onRecord(TradeDraft(TradeKind.CONTRIB_BUY, Side.BUY, b.shares.roundToLong(), b.id)) } }
-              RingBlock(p, onOpenAccount)
+              val valuation = valuationPrice(quote.quote, snap!!.bars.last(), model.clock())
+              RingBlock(p, valuation, onOpenAccount)
               p.step.entry?.let { e ->
                 EntryCard(p.step, e) {
-                  model.store.setOpening(Opening(p.step.asOf, 0.0, 0.0, e.invest, 0.0))
-                  onRecord(TradeDraft(TradeKind.CONTRIB_BUY, Side.BUY, e.shares))
+                  onRecord(TradeDraft(TradeKind.CONTRIB_BUY, Side.BUY, e.shares, openingOnSave = Opening(p.step.asOf, 0.0, 0.0, e.invest, 0.0)))
                 }
               }
               // 到價那天卡片改顯示「這筆成交之後」的下一步（參考價換成今天收盤），不然會叫人用舊價位再做一次。
@@ -230,13 +234,17 @@ private fun PendingBanner(b: PendingBuy, today: LocalDate, onRecord: () -> Unit)
 }
 
 @Composable
-private fun RingBlock(p: Plan, onOpenAccount: () -> Unit) {
+private fun RingBlock(p: Plan, valuation: Valuation, onOpenAccount: () -> Unit) {
   val step = p.step
+  // 只有價變了才重算；沒有持倉可估（理論上不會發生）就沿用收盤版的 step。
+  val held = p.holdings()
+  val m = remember(held, valuation.price) { held?.let { (sh, cash) -> mark(sh, cash, valuation.price) } } ?: Marked(step.weightNow * step.equity, step.equity, step.weightNow)
   Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    PositionRing(step.weightNow, dashed = !p.real, guard = step.guard.active, dueColor = dueRingColor(step.due))
+    PositionRing(m.weight, dashed = !p.real, guard = step.guard.active, dueColor = dueRingColor(step.due))
     Spacer(Modifier.height(4.dp))
-    Text("股票${Fmt.NB}${Fmt.pct(step.weightNow)}｜預備金${Fmt.NB}${Fmt.pct(1 - step.weightNow)}", style = MaterialTheme.typography.bodyLarge.merge(Tnum))
-    Text("總資產${Fmt.NB}約${Fmt.NB}${Fmt.wan(step.equity)}", style = MaterialTheme.typography.bodyMedium.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("股票${Fmt.NB}${Fmt.pct(m.weight)}｜預備金${Fmt.NB}${Fmt.pct(1 - m.weight)}", style = MaterialTheme.typography.bodyLarge.merge(Tnum))
+    Text("總資產${Fmt.NB}約${Fmt.NB}${Fmt.wan(m.equity)}", style = MaterialTheme.typography.bodyMedium.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(Texts.valuationNote(valuation), Modifier.testTag("valuation-note"), style = MaterialTheme.typography.bodySmall.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (!p.real) {
       FilledTonalButton(onClick = onOpenAccount) { Text(Fmt.keep("今天進場的試算（去「帳戶」填你的）")) }
     }

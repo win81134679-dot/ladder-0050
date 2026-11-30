@@ -64,9 +64,10 @@ fun snapshotOf(bars: List<Bar>, updatedAt: String = "2026-11-27T09:02:00Z") =
 class ShotEnv(
   val clock: MutableClock = MutableClock(Instant.parse("2026-11-27T09:05:00Z")),
   bars: List<Bar>? = ShotBars.bars,
-  val quote: Quote? = null,
+  var quote: Quote? = null,
   googleClientId: String = "demo.apps.googleusercontent.com",
 ) {
+  var quoteCalls = 0
   val dir: File = Files.createTempDirectory("ladder-ui").toFile()
   val store: Store = newStore(File(dir, "store"), clock)
   val market = FakeMarket(bars?.let { snapshotOf(it) })
@@ -84,7 +85,10 @@ class ShotEnv(
     updates = UpdateChecker(File(dir, "cache"), { null }, { }, publicKeyHex = ""),
     latestUpdate = MutableStateFlow<UpdateResult?>(null),
     market = market,
-    quoteSource = { quote },
+    quoteSource = {
+      quoteCalls++
+      quote
+    },
     scope = scope,
     versionName = "0.1.0",
     builtInFirebase = true,

@@ -85,6 +85,11 @@ fn new_id() -> String {
 
 fn trade(app: &mut App, ui: &mut Ui, p: &Palette, f: &mut TradeForm) -> Outcome {
     title(ui, p, if f.id.is_some() { "修改這筆成交" } else { "記一筆成交" });
+    if let Some(o) = &f.entry_opening {
+        let day = o.date.map(|d| d.format("%m-%d").to_string()).unwrap_or_default();
+        wrap(ui, text(format!("送出後期初設成\u{a0}{day}、預備金\u{a0}{}", fmt::wan(o.cash)), 13.0, p.on_surface_variant));
+        ui.add_space(6.0);
+    }
     row(ui, p, "類型", |ui| {
         let mut kind = f.kind;
         egui::ComboBox::from_id_salt("kind").selected_text(forms::kind_label(kind)).show_ui(ui, |ui| {
@@ -163,7 +168,7 @@ fn trade(app: &mut App, ui: &mut Ui, p: &Palette, f: &mut TradeForm) -> Outcome 
             Some(i) => trades[i] = t.clone(),
             None => trades.push(t.clone()),
         }
-        ledger::position(&app.st.opening, &trades, &app.st.cash_moves, &app.st.rules, &app.bars)
+        ledger::position(f.entry_opening.as_ref().unwrap_or(&app.st.opening), &trades, &app.st.cash_moves, &app.st.rules, &app.bars)
             .map_err(|ledger::LedgerError::Oversold { date, selling, have }| {
                 format!("賣超過持股：{date} 要賣 {} 股，但那時只有 {} 股", fmt::shares(selling), fmt::shares(have))
             })
@@ -202,7 +207,7 @@ fn trade(app: &mut App, ui: &mut Ui, p: &Palette, f: &mut TradeForm) -> Outcome 
         return Outcome::Close;
     }
     if ok && let (Ok(t), Ok(_)) = (built, &preview) {
-        app.save_trade(t, f.pending_id.clone());
+        app.save_trade_with_opening(t, f.pending_id.clone(), f.entry_opening.clone());
         return Outcome::Close;
     }
     if cancel { Outcome::Close } else { Outcome::Keep }
@@ -330,7 +335,43 @@ fn opening(app: &mut App, ui: &mut Ui, p: &Palette, f: &mut OpeningForm) -> Outc
         ui.add_space(4.0);
         wrap(ui, text(e, 14.0, p.error));
     }
-    let (ok, cancel) = buttons(ui, "儲存", built.is_ok());
+    if f.confirm_clear {
+        ui.add_space(8.0);
+        wrap(ui, text(format!("成交簿還有 {} 筆，只清期初？", app.st.trades.len()), 14.5, p.on_surface));
+        let mut yes = false;
+        let mut no = false;
+        ui.add_space(8.0);
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            yes = widgets::button(ui, ButtonKind::Filled, None, "只清期初", true).clicked();
+            no = widgets::button(ui, ButtonKind::Text, None, "取消", true).clicked();
+        });
+        if yes {
+            app.clear_opening();
+            return Outcome::Close;
+        }
+        if no {
+            f.confirm_clear = false;
+        }
+        return Outcome::Keep;
+    }
+    let mut clear = false;
+    let mut ok = false;
+    let mut cancel = false;
+    ui.add_space(12.0);
+    ui.horizontal(|ui| {
+        clear = widgets::colored_button(ui, ButtonKind::Text, None, "清除期初", true, Some((egui::Color32::TRANSPARENT, p.error))).clicked();
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            ok = widgets::button(ui, ButtonKind::Filled, None, "儲存", built.is_ok()).clicked();
+            cancel = widgets::button(ui, ButtonKind::Text, None, "取消", true).clicked();
+        });
+    });
+    if clear {
+        if app.request_clear_opening().is_none() {
+            return Outcome::Close;
+        }
+        f.confirm_clear = true;
+        return Outcome::Keep;
+    }
     if ok && let Ok(o) = built {
         app.st.opening = o;
         app.changed();

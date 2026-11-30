@@ -62,6 +62,12 @@
 - 根因：先貼金鑰才登入的裝置第一輪是「套用雲端」，雲端沒金鑰時保留本機的，卻沒標成要上傳，金鑰永遠傳不上去。修法：套用時保留了本機金鑰就標 dirty，同一輪接著上傳（Rust `sync::keeps_local_secrets`、Android `Store.keepsLocalSecrets`），兩邊加測試。
 - 使用者「發0.2.2 現在開始保留3個版本」：`publish-release.ps1 -Publish` 發完把 GitHub 第 4 舊以後的 release 連 tag 刪掉；本機 dist 照舊只留 3 版。
 
+## 2026-11-30 上午：進場按鈕可取消、清除期初、盤中即時持倉，發佈 0.2.3
+
+- 使用者「我按到我已買進了 重新顯示那個訊息」：進場卡按鈕改成只開記成交表單，送出成交才一起存期初（Android Store.recordEntry、Windows save_trade_with_opening）；兩平台期初表單都有「清除期初」，有成交時先問。
+- 使用者「持倉應該要用即時行情去做即時更新」「並進0.2.3」：首頁持股環與帳戶頁持倉卡盤中用盤中成交價（Android engine/Valuation.kt、Windows valuation.rs），小字「依盤中 91.80（富果 13:12）」／「依 11-27 收盤」；加減碼價、到價、建議股數、進場試算、歷史照收盤。前景盤中每 60 秒抓一次（Android repeatOnLifecycle(RESUMED)、Windows schedule::quote_wait）。最佳買價與昨收不算盤中成交。
+- 測試：Rust 全過；Android Debug 263／Release 194 個 0 失敗。
+
 ## 接續交接
 
 1. `cctodo attach "0050 加減碼 Android App"` 看板塊。

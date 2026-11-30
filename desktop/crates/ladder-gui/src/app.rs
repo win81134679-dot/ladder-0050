@@ -11,7 +11,7 @@ use eframe::egui;
 use ladder_core::engine;
 use ladder_core::finlab::{self, MarketReport, Signed};
 use ladder_core::ledger::{self, LedgerError, Position};
-use ladder_core::model::{Account, BackupPayload, Bar, NextStep, PendingBuy, RefMode, TradeKind};
+use ladder_core::model::{Account, BackupPayload, Bar, NextStep, Opening, PendingBuy, RefMode, TradeKind};
 use ladder_core::quote::{self, Quote};
 use ladder_core::oauth::{self, GoogleClient};
 use ladder_core::sync::{self, BundledFirebase, Session, SyncError};
@@ -26,6 +26,7 @@ use crate::history::{self, Series};
 use crate::schedule;
 use crate::store::{GuiState, Paths};
 use crate::task::{self, Poll, Task};
+use crate::valuation::{self, Valuation};
 
 pub static EXIT_CODE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
 
@@ -505,6 +506,11 @@ impl App {
         self.quote_task.is_some()
     }
 
+    /// 「現在的部位」用的價（盤中價或最新收盤）；沒有行情時是 `None`。
+    pub fn valuation(&self) -> Option<Valuation> {
+        self.bars.last().map(|b| valuation::valuation_price(self.quote.as_ref(), b, self.now()))
+    }
+
     /// `manual`：使用者按了更新；至少隔一分鐘，免得連點打爆對方。
     pub fn ask_quote(&mut self, manual: bool) {
         if self.quote_task.is_some() || !self.online() || !schedule::in_session(self.now()) {
@@ -750,8 +756,21 @@ impl App {
 
     // ---- 成交簿 ----
 
+    /// 首頁進場卡：只開記成交表單，什麼都還沒存；期初要等那筆成交送出時才一起存。
+    pub fn begin_entry(&mut self, n: &NextStep) {
+        let Some(e) = n.entry else { return };
+        let mut f = TradeForm::new(TradeKind::ContribBuy, self.now().date(), Some(e.shares as f64), Some(n.close));
+        f.entry_opening = Some(Opening { date: Some(n.as_of), shares: 0.0, avg_cost: 0.0, cash: e.capital, ref_price: 0.0 });
+        f.refresh_estimates(&self.st.rules, &self.bars);
+        self.dialog = Some(Dialog::Trade(f));
+    }
+
+    /// 存成交；`opening` 有值時同一次改動把期初也存好，不會只存一半。
     /// `pending_id` 是從哪一條待買橫幅進來的；手動記一筆「入金買進」沒指定時，照 Android 清掉最舊的一筆，免得待買永遠留著。
-    pub fn save_trade(&mut self, t: model::Trade, pending_id: Option<String>) {
+    pub fn save_trade_with_opening(&mut self, t: model::Trade, pending_id: Option<String>, opening: Option<Opening>) {
+        if let Some(o) = opening {
+            self.st.opening = o;
+        }
         match self.st.trades.iter().position(|x| x.id == t.id) {
             Some(i) => self.st.trades[i] = t,
             None => {
@@ -764,6 +783,21 @@ impl App {
                 self.st.trades.push(t)
             }
         }
+        self.changed();
+    }
+
+    /// 期初表單的「清除期初」：成交簿有資料時回傳筆數（要先問），沒有就直接清。
+    pub fn request_clear_opening(&mut self) -> Option<usize> {
+        if self.st.trades.is_empty() {
+            self.clear_opening();
+            None
+        } else {
+            Some(self.st.trades.len())
+        }
+    }
+
+    pub fn clear_opening(&mut self) {
+        self.st.opening = Opening::default();
         self.changed();
     }
 
@@ -975,7 +1009,8 @@ impl App {
             if schedule::quote_due(now, self.quote_asked) {
                 self.ask_quote(false);
             }
-            self.ctx.request_repaint_after(Duration::from_secs(30));
+            let wake = schedule::quote_wait(now, self.quote_asked).map_or(Duration::from_secs(30), |w| w.clamp(Duration::from_secs(1), Duration::from_secs(30)));
+            self.ctx.request_repaint_after(wake);
         }
         if self.toast.as_ref().is_some_and(|t| Instant::now() >= t.until) {
             self.toast = None;
@@ -1061,6 +1096,73 @@ mod tests {
         }
     }
 
+    fn entry_app() -> App {
+        let tmp = tempfile::tempdir().unwrap();
+        let args = Args { demo: Some(Demo::HomeEntry), data_dir: Some(tmp.path().to_path_buf()), ..Args::default() };
+        App::new(egui::Context::default(), &args).unwrap()
+    }
+
+    fn entry_step(app: &App) -> NextStep {
+        let n = app.d.next.as_ref().unwrap().as_ref().unwrap().clone();
+        assert!(n.entry.is_some() && !has_ledger(&app.st), "進場試算要在");
+        n
+    }
+
+    #[test]
+    fn pressing_entry_and_cancelling_changes_nothing_and_keeps_the_entry_card() {
+        let mut app = entry_app();
+        let n = entry_step(&app);
+        let seq = app.edit_seq;
+        let before = app.st.opening.clone();
+        app.begin_entry(&n);
+        let Some(Dialog::Trade(f)) = app.dialog.take() else { panic!("要開記成交表單") };
+        assert!(f.entry_opening.is_some() && f.shares == n.entry.unwrap().shares.to_string());
+        assert_eq!((app.st.opening.clone(), app.edit_seq), (before, seq), "只開表單不存任何東西");
+        app.recompute();
+        assert!(app.d.next.as_ref().unwrap().as_ref().unwrap().entry.is_some(), "取消之後進場卡還在");
+    }
+
+    #[test]
+    fn submitting_the_entry_trade_saves_the_opening_and_the_trade_in_one_change() {
+        let mut app = entry_app();
+        let n = entry_step(&app);
+        app.begin_entry(&n);
+        let Some(Dialog::Trade(mut f)) = app.dialog.take() else { panic!("要開記成交表單") };
+        f.price = "92.40".into();
+        let t = f.build(|| "t1".into()).unwrap();
+        let seq = app.edit_seq;
+        app.save_trade_with_opening(t, None, f.entry_opening.clone());
+        assert_eq!(app.edit_seq, seq + 1, "只算一次使用者改內容");
+        let o = &app.st.opening;
+        assert_eq!((o.date, o.shares, o.cash), (Some(n.as_of), 0.0, n.entry.unwrap().capital));
+        assert_eq!(app.st.trades.len(), 1);
+        assert!(has_ledger(&app.st));
+    }
+
+    #[test]
+    fn clearing_the_opening_without_trades_goes_back_to_the_entry_estimate() {
+        let mut app = entry_app();
+        app.st.opening = Opening { date: Some(d("2026-11-03")), shares: 10.0, avg_cost: 90.0, cash: 1_000.0, ref_price: 0.0 };
+        app.recompute();
+        assert!(has_ledger(&app.st));
+        assert_eq!(app.request_clear_opening(), None, "沒有成交就直接清");
+        assert_eq!(app.st.opening, Opening::default());
+        assert!(!has_ledger(&app.st));
+        assert!(app.d.next.as_ref().unwrap().as_ref().unwrap().entry.is_some());
+    }
+
+    #[test]
+    fn clearing_the_opening_with_trades_asks_first_and_only_clears_the_opening() {
+        let mut app = entry_app();
+        app.st.opening = Opening { date: Some(d("2026-11-03")), shares: 10.0, avg_cost: 90.0, cash: 1_000.0, ref_price: 0.0 };
+        app.st.trades.push(contrib_buy("t1"));
+        let seq = app.edit_seq;
+        assert_eq!(app.request_clear_opening(), Some(1));
+        assert_eq!((app.st.opening.shares, app.edit_seq), (10.0, seq), "問的時候不動");
+        app.clear_opening();
+        assert_eq!((app.st.opening.clone(), app.st.trades.len()), (Opening::default(), 1));
+    }
+
     fn ids(app: &App) -> Vec<&str> {
         app.st.pending_buys.iter().map(|b| b.id.as_str()).collect()
     }
@@ -1079,7 +1181,7 @@ mod tests {
     fn recording_the_buy_clears_only_the_banner_it_came_from() {
         let mut app = app();
         app.st.pending_buys = vec![pending("a", 100.0), pending("b", 50.0)];
-        app.save_trade(contrib_buy("t1"), Some("b".into()));
+        app.save_trade_with_opening(contrib_buy("t1"), Some("b".into()), None);
         assert_eq!(ids(&app), ["a"]);
         assert!(app.st.trades.iter().any(|t| t.id == "t1"));
     }
@@ -1090,9 +1192,9 @@ mod tests {
         app.st.pending_buys = vec![pending("a", 100.0), pending("b", 50.0)];
         let mut manual = contrib_buy("t0");
         manual.kind = TradeKind::Manual;
-        app.save_trade(manual, None);
+        app.save_trade_with_opening(manual, None, None);
         assert_eq!(ids(&app), ["a", "b"]);
-        app.save_trade(contrib_buy("t1"), None);
+        app.save_trade_with_opening(contrib_buy("t1"), None, None);
         assert_eq!(ids(&app), ["b"]);
     }
 
@@ -1238,11 +1340,11 @@ mod tests {
     #[test]
     fn editing_an_existing_contrib_buy_leaves_the_pending_list_alone() {
         let mut app = app();
-        app.save_trade(contrib_buy("t1"), None);
+        app.save_trade_with_opening(contrib_buy("t1"), None, None);
         app.st.pending_buys = vec![pending("a", 100.0)];
         let mut edited = contrib_buy("t1");
         edited.shares = 99.0;
-        app.save_trade(edited, None);
+        app.save_trade_with_opening(edited, None, None);
         assert_eq!(ids(&app), ["a"]);
     }
 }

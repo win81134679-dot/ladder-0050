@@ -6,6 +6,7 @@ keys/
 dist/
 .impeccable/review/
 android/.gradle/
+android/.kotlin/
 android/**/build/
 desktop/target/
 *.part

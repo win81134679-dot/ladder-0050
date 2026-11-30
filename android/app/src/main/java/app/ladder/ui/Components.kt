@@ -17,7 +17,10 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -97,6 +100,8 @@ fun PositionRing(weight: Double, modifier: Modifier = Modifier, size: Dp = 168.d
   val halo = dueColor ?: Color.Unspecified
   val due = dueColor != null
   val label = "股票 ${Fmt.pct(weight)}，預備金 ${Fmt.pct(1 - weight)}"
+  // 盤中價每 60 秒換一次：環平滑過渡，不跳。
+  val shown by animateFloatAsState(weight.coerceIn(0.0, 1.0).toFloat(), animationSpec = tween(400), label = "ring")
   Box(modifier.size(size).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
     Canvas(Modifier.size(size)) {
       val stroke = this.size.minDimension * 0.09f
@@ -108,7 +113,7 @@ fun PositionRing(weight: Double, modifier: Modifier = Modifier, size: Dp = 168.d
       }
       val effect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(stroke * 0.9f, stroke * 0.6f)) else null
       drawArc(track, 0f, 360f, false, tl, arc, style = Stroke(stroke, pathEffect = effect))
-      val sweep = (weight.coerceIn(0.0, 1.0) * 360).toFloat()
+      val sweep = shown * 360f
       if (sweep > 0f) drawArc(fill, -90f, sweep, false, tl, arc, style = Stroke(stroke, cap = StrokeCap.Round, pathEffect = effect))
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

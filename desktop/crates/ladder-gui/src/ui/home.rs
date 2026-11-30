@@ -2,7 +2,7 @@
 
 use chrono::{DateTime, NaiveDate};
 use eframe::egui::{self, Align, Color32, Layout, Ui};
-use ladder_core::model::{Action, EntryPlan, Guard, NextStep, Opening, PendingBuy, TradeKind};
+use ladder_core::model::{Action, EntryPlan, Guard, NextStep, PendingBuy, TradeKind};
 use ladder_core::quote::PriceKind;
 
 use crate::app::{App, Dialog};
@@ -12,6 +12,7 @@ use crate::forms::{self, TradeForm};
 use crate::icons::Icon;
 use crate::schedule;
 use crate::theme::Palette;
+use crate::valuation;
 use crate::widgets::{self, ButtonKind, bold, num, num_bold, text, wrap};
 
 pub fn page(app: &mut App, ui: &mut Ui, p: &Palette) {
@@ -275,13 +276,18 @@ fn pending_banner(app: &mut App, ui: &mut Ui, p: &Palette, buy: &PendingBuy, clo
 }
 
 fn ring_card(app: &mut App, ui: &mut Ui, p: &Palette, n: &NextStep) {
+    let v = app.valuation();
+    let m = v.map_or(valuation::mark(n.shares, n.cash, n.close), |v| valuation::mark(n.shares, n.cash, v.price));
     widgets::card(ui, p.surface_low, |ui| {
         ui.vertical_centered(|ui| {
             ui.spacing_mut().item_spacing.y = 4.0;
-            widgets::position_ring(ui, 168.0, n.weight_now, !n.uses_account, n.guard.active, due_color(p, n));
+            widgets::position_ring(ui, 168.0, m.weight, !n.uses_account, n.guard.active, due_color(p, n));
             ui.add_space(4.0);
-            ui.label(num(format!("股票 {}｜預備金 {}", fmt::pct(n.weight_now), fmt::pct(1.0 - n.weight_now)), 14.5, p.on_surface));
-            ui.label(num(format!("總資產 約 {}", fmt::wan(n.equity)), 14.5, p.on_surface_variant));
+            ui.label(num(format!("股票 {}｜預備金 {}", fmt::pct(m.weight), fmt::pct(1.0 - m.weight)), 14.5, p.on_surface));
+            ui.label(num(format!("總資產 約 {}", fmt::wan(m.equity)), 14.5, p.on_surface_variant));
+            if let Some(v) = v {
+                ui.label(text(v.note(), 12.5, p.on_surface_variant));
+            }
             if !n.uses_account {
                 let r = ui.add(egui::Label::new(text("今天進場的試算（去「帳戶」填你的）", 13.5, p.primary)).sense(egui::Sense::click()));
                 if r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
@@ -323,11 +329,7 @@ fn entry_card(app: &mut App, ui: &mut Ui, p: &Palette, n: &NextStep) -> bool {
         }
     });
     if go {
-        app.st.opening = Opening { date: Some(n.as_of), shares: 0.0, avg_cost: 0.0, cash: e.capital, ref_price: 0.0 };
-        app.changed();
-        let mut f = TradeForm::new(TradeKind::ContribBuy, app.now().date(), Some(e.shares as f64), Some(n.close));
-        f.refresh_estimates(&app.st.rules, &app.bars);
-        app.dialog = Some(Dialog::Trade(f));
+        app.begin_entry(n);
     }
     true
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -141,6 +142,7 @@ fun TradeSheet(
   bars: List<Bar>,
   rules: Rules,
   opening: Opening,
+  openingNote: String? = null,
   trades: List<Trade>,
   moves: List<CashMove>,
   today: String,
@@ -204,6 +206,7 @@ fun TradeSheet(
   val preview = candidate?.let { previewPosition(opening, trades, it, moves, rules, bars) }
 
   Sheet(if (existing != null) "修改這筆成交" else "記一筆成交", onDismiss) {
+    if (openingNote != null) Note(openingNote)
     Text("類型", style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       TradeKind.entries.forEach { k ->
@@ -399,12 +402,13 @@ fun DepositSheet(
 
 @Composable
 /** [showRef]＝只有「參考價用：我的成交價」才需要期初的參考價；其他模式隱藏，儲存時保留原值。 */
-fun OpeningSheet(opening: Opening, showRef: Boolean, onDismiss: () -> Unit, onSave: (Opening) -> Unit) {
+fun OpeningSheet(opening: Opening, showRef: Boolean, tradeCount: Int, onDismiss: () -> Unit, onSave: (Opening) -> Unit) {
   var date by remember { mutableStateOf(opening.date) }
   var shares by remember { mutableStateOf(numText(opening.shares.takeIf { it > 0 }, 4)) }
   var avg by remember { mutableStateOf(numText(opening.avgCost.takeIf { it > 0 }, 4)) }
   var cash by remember { mutableStateOf(numText(opening.cash.takeIf { it != 0.0 }, 2)) }
   var ref by remember { mutableStateOf(numText(opening.refPrice.takeIf { it > 0 }, 2)) }
+  var askClear by remember { mutableStateOf(false) }
   val dateOk = date.isBlank() || parseDate(date) != null
   fun num(s: String): Double? = if (s.isBlank()) 0.0 else s.toDoubleOrNull()?.takeIf { it >= 0 }
   val ok = dateOk && num(shares) != null && num(avg) != null && num(cash) != null && (!showRef || num(ref) != null)
@@ -426,7 +430,16 @@ fun OpeningSheet(opening: Opening, showRef: Boolean, onDismiss: () -> Unit, onSa
     SheetButtons("儲存", enabled = ok, onCancel = onDismiss, onSave = {
       onSave(Opening(date.trim(), num(shares)!!, num(avg)!!, num(cash)!!, if (showRef) num(ref)!! else opening.refPrice))
     }, extra = {
-      TextButton(onClick = { onSave(Opening()) }) { Text("清除期初") }
+      TextButton(onClick = { if (tradeCount > 0) askClear = true else onSave(Opening()) }) { Text("清除期初") }
     })
+    if (askClear) {
+      AlertDialog(
+        onDismissRequest = { askClear = false },
+        title = { Text("清除期初") },
+        text = { Text("成交簿還有 $tradeCount 筆，只清期初？") },
+        confirmButton = { TextButton(onClick = { onSave(Opening()) }, modifier = Modifier.testTag("clear-opening-confirm")) { Text("只清期初") } },
+        dismissButton = { TextButton(onClick = { askClear = false }, modifier = Modifier.testTag("clear-opening-cancel")) { Text("取消") } },
+      )
+    }
   }
 }

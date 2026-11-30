@@ -169,8 +169,16 @@ class Store(
   fun newTradeId(): String = UUID.randomUUID().toString()
 
   /** 同 id 就取代，沒有就加在後面；成交簿依日期排序（同一天保持輸入順序）。 */
-  fun upsertTrade(trade: Trade) = mutate {
-    val list = it.trades
+  fun upsertTrade(trade: Trade) = mutate { putTrade(it, trade) }
+
+  /** 首頁進場卡送出成交：期初與第一筆成交同一次 mutate 存，不會只存一半（也只推一次同步）。 */
+  fun recordEntry(opening: Opening, trade: Trade) = mutate {
+    _opening.set(opening)
+    putTrade(it, trade)
+  }
+
+  private fun putTrade(snapshot: Snapshot, trade: Trade) {
+    val list = snapshot.trades
     val i = list.indexOfFirst { t -> t.id == trade.id }
     val next = if (i >= 0) list.toMutableList().also { l -> l[i] = trade } else list + trade
     _trades.set(next.sortedBy { t -> t.date })

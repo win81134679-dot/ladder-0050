@@ -80,8 +80,8 @@ object WatchSummaries {
       basisText = Texts.valuationNote(v),
       basisShort = short,
       isEntryPlan = !p.real,
-      pnl = p.position?.takeIf { p.real }?.totalPnl(v.price),
-      pnlText = p.position?.takeIf { p.real }?.let { Texts.totalPnlShort(it, v.price) },
+      pnl = p.position?.takeIf { p.real }?.unrealizedPnl(v.price),
+      pnlText = p.position?.takeIf { p.real }?.let { Texts.unrealizedShort(it, v.price) },
     )
   }
 

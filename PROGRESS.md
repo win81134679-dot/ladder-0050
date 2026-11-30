@@ -78,6 +78,7 @@
 - 使用者「手錶跟手機連線 不獨自連線 主要是耗電問題」：本來就沒連網（standalone=false、沒 INTERNET）；再把 Tile 自己重拉從全天每 15 分鐘改成只有盤中，其他時間只在交易日 09:30、18:00 醒來（`tileRefreshAfter`，:wear 16 個測試）。發 0.2.5。
 - 使用者 2026-11-30「過了13:30收盤後會跳到上個交易日的價格…FinLab要過19:00才會更新資料 在這之前要用富果的收盤價」：兩平台的「今天的價」改成工作日 09:00 起到 FinLab 出今天那根為止都用（`IntradayQuote.isToday`／`schedule::quote_window`），成交時間 ≥13:30 的寫「依今天收盤」；收盤後只問一次（Android 13:35 後、Windows 13:32 後）；手錶加 13:40 格點、每日更新那次補問、`Live.closing`、CLOSE_EXPECTED 18:00→21:00；每日更新預設 17:00→19:30（已存的設定不動）。0.2.5 已發，所以發 0.2.6。
 - 2026-11-30 晚手錶 0.2.6 經 `tools\lan_relay.py`（OpenVPN 搶路由）裝上，Data Layer 收到手機那份。使用者「手錶應該要顯示目前的總損益」：`Position.invested()／totalPnl()`（兩平台，對 ledger 向量驗「本金＝期初＋淨入金」不變量），手機帳戶頁與電腦持倉卡加「總損益」，`Holdings.pnl／pnlText` 推到手錶 App 與 Tile。發 0.2.7。
+- 同晚使用者「手錶請直接顯示 目前的未損益 不用寫百分比%」：手錶那行改成「未實現損益 +1.2 萬」（`Texts.unrealizedShort`，`Holdings.pnl` 改放未實現損益），手機帳戶頁與電腦不動。發 0.2.8。
 
 ## 接續交接
 

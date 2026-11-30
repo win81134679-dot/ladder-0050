@@ -28,9 +28,9 @@ object Texts {
   fun totalPnl(p: app.ladder.Position, price: Double): String =
     Fmt.signedMoney(p.totalPnl(price)) + (p.totalPnlPct(price)?.let { "（${Fmt.pct(it, sign = true)}）" } ?: "")
 
-  /** 手錶上那一行：「總損益 +1.2 萬（+8.2%）」。 */
-  fun totalPnlShort(p: app.ladder.Position, price: Double): String =
-    "總損益${Fmt.NB}${Fmt.signedWan(p.totalPnl(price))}" + (p.totalPnlPct(price)?.let { "（${Fmt.pct(it, sign = true)}）" } ?: "")
+  /** 手錶上那一行：「未實現損益 +1.2 萬」，只寫金額（使用者 2026-11-30：「不用寫百分比」）。 */
+  fun unrealizedShort(p: app.ladder.Position, price: Double): String =
+    "未實現損益${Fmt.NB}${Fmt.signedWan(p.unrealizedPnl(price))}"
 
   fun source(s: app.ladder.quote.QuoteSource): String = if (s == app.ladder.quote.QuoteSource.FUGLE) "富果" else "證交所"
 

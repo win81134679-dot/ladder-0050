@@ -14,7 +14,7 @@
         "holdings": {
           "weight": 0.69, "stockValue": 117990.0, "cash": 53010.0, "equity": 171000.0,
           "weightText": "69%", "equityText": "約 17.1 萬",
-          "basisText": "依盤中 91.80（富果 13:12）", "basisShort": "依盤中 91.80", "isEntryPlan": false, "pnl": 7629.0, "pnlText": "總損益 +7,629（+4.7%）"
+          "basisText": "依盤中 91.80（富果 13:12）", "basisShort": "依盤中 91.80", "isEntryPlan": false, "pnl": 7629.0, "pnlText": "未實現損益 +7,629"
         },
         "add": {
           "title": "下次加碼", "price": 76.0, "priceText": "76.00", "boundText": "76.00 以下",

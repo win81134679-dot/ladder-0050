@@ -114,7 +114,7 @@ data class TileModel(
   val dashed: Boolean,
   val addLine: String,
   val cutLine: String,
-  /** 「總損益 +1.2 萬（+8.2%）」；進場試算或舊版手機沒送時 null。[pnlTone] 賺 ADD（紅）、賠 CUT（綠）。 */
+  /** 「未實現損益 +1.2 萬」；進場試算或舊版手機沒送時 null。[pnlTone] 賺 ADD（紅）、賠 CUT（綠）。 */
   val pnlLine: String? = null,
   val pnlTone: Tone? = null,
 )

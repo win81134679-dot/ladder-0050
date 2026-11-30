@@ -14,7 +14,7 @@
         "holdings": {
           "weight": 0.69, "stockValue": 117990.0, "cash": 53010.0, "equity": 171000.0,
           "weightText": "69%", "equityText": "約 17.1 萬",
-          "basisText": "依盤中 91.80（富果 13:12）", "basisShort": "依盤中 91.80", "isEntryPlan": false, "pnl": 7629.0, "pnlText": "未實現損益 +7,629"
+          "basisText": "依盤中 91.80（富果 13:12）", "basisShort": "依盤中 91.80", "isEntryPlan": false, "pnl": 7629.0, "pnlText": "未實現損益 +7,629", "pnlPctText": "+6.9%"
         },
         "add": {
           "title": "下次加碼", "price": 76.0, "priceText": "76.00", "boundText": "76.00 以下",
@@ -32,7 +32,7 @@
       },
       "now": "2026-11-27T05:20:00Z",
       "tile": { "header": "手機 13:12 更新", "headerTone": null, "addLine": "加碼 76.00 −17.7%", "cutLine": "減碼 101.35 +9.7%" },
-      "complication": { "short": "69%", "long": "加碼 76.00／減碼 101.35", "percent": 69.0 }
+      "complication": { "short": "+6.9%", "long": "加碼 76.00／減碼 101.35", "percent": 69.0 }
     },
     {
       "name": "收盤到加碼價",
@@ -47,7 +47,7 @@
         "holdings": {
           "weight": 0.69, "stockValue": 117990.0, "cash": 53010.0, "equity": 171000.0,
           "weightText": "69%", "equityText": "約 17.1 萬",
-          "basisText": "依 11-27 收盤", "basisShort": "依 11-27 收盤", "isEntryPlan": false, "pnl": null, "pnlText": null
+          "basisText": "依 11-27 收盤", "basisShort": "依 11-27 收盤", "isEntryPlan": false, "pnl": null, "pnlText": null, "pnlPctText": null
         },
         "add": {
           "title": "成交後的下次加碼", "price": 68.2, "priceText": "68.20", "boundText": "68.20 以下",
@@ -80,7 +80,7 @@
         "holdings": {
           "weight": 0.6863, "stockValue": 34280.4, "cash": 15671.6, "equity": 49952.0,
           "weightText": "69%", "equityText": "約 5.0 萬",
-          "basisText": "依 11-27 收盤", "basisShort": "依 11-27 收盤", "isEntryPlan": true, "pnl": null, "pnlText": null
+          "basisText": "依 11-27 收盤", "basisShort": "依 11-27 收盤", "isEntryPlan": true, "pnl": null, "pnlText": null, "pnlPctText": null
         },
         "add": {
           "title": "下次加碼", "price": 76.0, "priceText": "76.00", "boundText": "76.00 以下",

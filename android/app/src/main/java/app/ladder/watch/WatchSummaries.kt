@@ -82,6 +82,7 @@ object WatchSummaries {
       isEntryPlan = !p.real,
       pnl = p.position?.takeIf { p.real }?.unrealizedPnl(v.price),
       pnlText = p.position?.takeIf { p.real }?.let { Texts.unrealizedShort(it, v.price) },
+      pnlPctText = p.position?.takeIf { p.real }?.let { Texts.unrealizedPct(it, v.price) },
     )
   }
 

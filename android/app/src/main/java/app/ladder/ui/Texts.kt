@@ -29,6 +29,10 @@ object Texts {
     Fmt.signedMoney(p.totalPnl(price)) + (p.totalPnlPct(price)?.let { "（${Fmt.pct(it, sign = true)}）" } ?: "")
 
   /** 手錶上那一行：「未實現損益 +1.2 萬」，只寫金額（使用者 2026-11-30：「不用寫百分比」）。 */
+  /** 手錶中央大字：未實現損益占成本「+6.2%」；成本不是正數回 null。 */
+  fun unrealizedPct(p: app.ladder.Position, price: Double): String? =
+    p.costBasis.takeIf { it > 0 }?.let { Fmt.pct(p.unrealizedPnl(price) / it, sign = true) }
+
   fun unrealizedShort(p: app.ladder.Position, price: Double): String =
     "未實現損益${Fmt.NB}${Fmt.signedWan(p.unrealizedPnl(price))}"
 

@@ -117,6 +117,9 @@ data class TileModel(
   /** 「未實現損益 +1.2 萬」；進場試算或舊版手機沒送時 null。[pnlTone] 賺 ADD（紅）、賠 CUT（綠）。 */
   val pnlLine: String? = null,
   val pnlTone: Tone? = null,
+  /** 環中央：有未實現損益 % 就放它（色同 [pnlTone]），否則持股 %。 */
+  val centerText: String = weightText,
+  val centerTone: Tone? = null,
 )
 
 fun tileModel(v: WatchView.Ready): TileModel {
@@ -131,9 +134,13 @@ fun tileModel(v: WatchView.Ready): TileModel {
     addLine = "加碼$NB${s.add.priceText}$NB${s.add.distCloseText}",
     cutLine = "減碼$NB${s.cut.priceText}$NB${s.cut.distCloseText}",
     pnlLine = s.holdings.pnlText,
-    pnlTone = s.holdings.pnl?.let { if (it >= 0.5) Tone.ADD else if (it <= -0.5) Tone.CUT else null },
+    pnlTone = pnlTone(s.holdings.pnl),
+    centerText = s.holdings.pnlPctText ?: s.holdings.weightText,
+    centerTone = s.holdings.pnlPctText?.let { pnlTone(s.holdings.pnl) },
   )
 }
+
+private fun pnlTone(pnl: Double?): Tone? = pnl?.let { if (it >= 0.5) Tone.ADD else if (it <= -0.5) Tone.CUT else null }
 
 /** 錶面小格的三種文字；沒有資料時 [ready] 為 false，畫面顯示「--」。 */
 data class ComplicationTexts(val ready: Boolean, val title: String, val short: String, val long: String, val percent: Float, val description: String)
@@ -144,10 +151,10 @@ fun complicationTexts(v: WatchView): ComplicationTexts = when (v) {
     ComplicationTexts(
       ready = true,
       title = "0050",
-      short = s.holdings.weightText,
+      short = s.holdings.pnlPctText ?: s.holdings.weightText,
       long = "加碼$NB${s.add.priceText}／減碼$NB${s.cut.priceText}",
       percent = (s.holdings.weight * 100).toFloat().coerceIn(0f, 100f),
-      description = "0050 持股 ${s.holdings.weightText}，加碼 ${s.add.priceText}、減碼 ${s.cut.priceText}",
+      description = "0050 ${s.holdings.pnlPctText?.let { "未實現損益 $it，" } ?: ""}持股 ${s.holdings.weightText}，加碼 ${s.add.priceText}、減碼 ${s.cut.priceText}",
     )
   }
   WatchView.Empty, WatchView.NeedsUpdate -> ComplicationTexts(false, "0050", "--", "打開手機 App", 0f, "0050 加減碼：還沒有資料")

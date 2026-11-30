@@ -1,9 +1,12 @@
 ﻿# 發佈新版本到 github.com/win81134679-dot/ladder-0050 的 Releases（兩個平台的自動更新都讀它）。
-# 用法：powershell -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Version 0.2.0 -Notes release-notes\0.2.0.json [-Publish] [-SkipBuild]
-#   不加 -Publish：檢查版本號 → 編 release APK 與 Windows 安裝檔 → 產生並簽 update.json → 用程式內建公鑰驗一次 → 列出要上傳的四個檔。不碰 GitHub。
+# 用法：powershell -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Version 0.2.0 -Notes release-notes\0.2.0.json [-Publish] [-SkipBuild] [-Rehearse]
+#   不加 -Publish：檢查版本號 → 編手機與手錶的 release APK、Windows 安裝檔 → 產生並簽 update.json → 用程式內建公鑰驗一次 → 列出要上傳的五個檔。不碰 GitHub。
 #   加 -Publish：再 gh release create v<版本>，成功後記到 release-notes\released.tsv，並把 GitHub 上第 4 舊以後的 release（連 tag）刪掉。所有已安裝的手機與電腦都會收到這個更新，發之前先確認。
 #   -SkipBuild：沿用 dist\<版本>\ 裡已經編好的 APK 與安裝檔，只重產 update.json 與簽章。
-# 產出放 dist\<版本>\Android\（APK）、Windows\（安裝檔）、更新簽章\（update.json、update.sig、release-body.md）。
+#   -Rehearse：彩排，用已經發佈過的版本號也能跑整套建置與自驗；產出放 dist\<版本>-rehearse\，不清舊版、不能跟 -Publish 一起用。
+#     dist\<版本>\ 是已發佈那版的原檔，彩排不能蓋掉它。
+# 產出放 dist\<版本>\Android\（手機 APK）、Wear\（手錶 APK）、Windows\（安裝檔）、更新簽章\（update.json、update.sig、release-body.md）。
+# 手錶 APK 這一版還不進 update.json（手錶不自動更新，見 docs\手錶.md〈發版〉），大小與 SHA-256 只記在 release-body.md。
 # dist\ 只留版本最新的 3 個資料夾，更舊的與 dist\ 根目錄散放的舊檔每次跑完都清掉（使用者 2026-11-30：「以後只留近3個版本並分類好資料夾」）。
 # notes JSON：{"zh-TW": "…"}。
 [CmdletBinding()]
@@ -11,9 +14,11 @@ param(
   [Parameter(Mandatory = $true)][string]$Version,
   [Parameter(Mandatory = $true)][string]$Notes,
   [switch]$Publish,
-  [switch]$SkipBuild
+  [switch]$SkipBuild,
+  [switch]$Rehearse
 )
 $ErrorActionPreference = 'Stop'
+if ($Rehearse -and $Publish) { throw '-Rehearse 是彩排，不能跟 -Publish 一起用' }
 # 外部指令的進度印在 stderr；被轉向時 PS 5.1 會當成錯誤，在這裡面只看結束碼
 function Invoke-Native([scriptblock]$Command) { $ErrorActionPreference = 'Continue'; & $Command }
 $root = Split-Path -Parent $PSScriptRoot
@@ -46,38 +51,43 @@ if ($mismatch) { throw "版本號跟 -Version $Version 不一致，先改成一�
 $released = Join-Path $root 'release-notes\released.tsv'
 $history = @(if (Test-Path -LiteralPath $released) { Import-Csv -LiteralPath $released -Delimiter "`t" -Encoding UTF8 })
 foreach ($h in $history) {
+  if ($Rehearse) { break }
   if ([version]$h.version -ge [version]$Version) { throw "v$($h.version) 已經發佈過（$($h.date)），新版本號要比它大" }
   if ([int]$h.versionCode -ge $versionCode) { throw "versionCode $versionCode 不比已發佈的 v$($h.version)（versionCode $($h.versionCode)）大：Android 不讓它覆蓋安裝" }
 }
 
-$verDir = Join-Path $dist $Version
+$verDir = Join-Path $dist $(if ($Rehearse) { "$Version-rehearse" } else { $Version })
 $setup = Join-Path $verDir "Windows\Ladder0050-Setup-$Version.exe"
 $apk = Join-Path $verDir "Android\ladder-0050-$Version.apk"
+$wearApk = Join-Path $verDir "Wear\ladder-0050-wear-$Version.apk"
 $signDir = Join-Path $verDir '更新簽章'
-foreach ($d in (Split-Path -Parent $setup), (Split-Path -Parent $apk), $signDir) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+foreach ($d in (Split-Path -Parent $setup), (Split-Path -Parent $apk), (Split-Path -Parent $wearApk), $signDir) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
 
 if (-not $SkipBuild) {
   if (-not $env:JAVA_HOME) { $env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr' }
   if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk" }
   Push-Location $android
   try {
-    Invoke-Native { .\gradlew.bat :app:assembleRelease }
+    Invoke-Native { .\gradlew.bat :app:assembleRelease :wear:assembleRelease }
     $code = $LASTEXITCODE
     Invoke-Native { .\gradlew.bat --stop } | Out-Null
     if ($code) { throw "gradlew assembleRelease 失敗（exit $code）" }
   } finally { Pop-Location }
-  # 中文路徑下 build 目錄在 %USERPROFILE%\.ladder-build（android\build.gradle.kts）
-  $apkDir = if ($android -match '[^\x00-\x7f]') { Join-Path $env:USERPROFILE '.ladder-build\app\outputs\apk\release' } else { Join-Path $android 'app\build\outputs\apk\release' }
-  $meta = (Get-Content -LiteralPath (Join-Path $apkDir 'output-metadata.json') -Raw -Encoding UTF8 | ConvertFrom-Json).elements[0]
-  if ($meta.versionName -ne $Version -or [int]$meta.versionCode -ne $versionCode) {
-    throw "編出來的 APK 是 $($meta.versionName)（versionCode $($meta.versionCode)），不是 $Version（$versionCode）"
+  # 中文路徑下 build 目錄在 %USERPROFILE%\.ladder-build\<模組>（android\build.gradle.kts）；手錶與手機同一組版本號
+  foreach ($pair in @(@('app', $apk), @('wear', $wearApk))) {
+    $module, $dest = $pair
+    $apkDir = if ($android -match '[^\x00-\x7f]') { Join-Path $env:USERPROFILE ".ladder-build\$module\outputs\apk\release" } else { Join-Path $android "$module\build\outputs\apk\release" }
+    $meta = (Get-Content -LiteralPath (Join-Path $apkDir 'output-metadata.json') -Raw -Encoding UTF8 | ConvertFrom-Json).elements[0]
+    if ($meta.versionName -ne $Version -or [int]$meta.versionCode -ne $versionCode) {
+      throw "編出來的 $module APK 是 $($meta.versionName)（versionCode $($meta.versionCode)），不是 $Version（$versionCode）"
+    }
+    Copy-Item -LiteralPath (Join-Path $apkDir $meta.outputFile) -Destination $dest -Force
   }
-  Copy-Item -LiteralPath (Join-Path $apkDir $meta.outputFile) -Destination $apk -Force
 
-  Invoke-Native { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build-installer.ps1') -Release }
+  Invoke-Native { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build-installer.ps1') -Release -InstallerDir (Split-Path -Parent $setup) }
   if ($LASTEXITCODE) { throw "build-installer 失敗（exit $LASTEXITCODE）" }
 }
-foreach ($f in $setup, $apk) { if (-not (Test-Path -LiteralPath $f)) { throw "沒有 $f" } }
+foreach ($f in $setup, $apk, $wearApk) { if (-not (Test-Path -LiteralPath $f)) { throw "沒有 $f" } }
 
 Push-Location $desktop
 try {
@@ -105,31 +115,38 @@ foreach ($pair in @(@($setup, $m.windows), @($apk, $m.android))) {
 }
 
 $notesJson = Get-Content -LiteralPath $notesPath -Raw -Encoding UTF8 | ConvertFrom-Json
-$body = @("## 0050 加減碼 $Version", '', $notesJson.'zh-TW', '', '| 檔案 | SHA-256 |', '|---|---|',
-  "| $(Split-Path -Leaf $setup) | $($m.windows.sha256) |", "| $(Split-Path -Leaf $apk) | $($m.android.sha256) |") -join "`n"
+$wearHash = (Get-FileHash -LiteralPath $wearApk -Algorithm SHA256).Hash.ToLower()
+$wearSize = (Get-Item -LiteralPath $wearApk).Length
+# check_dist.py 用這張表核對手錶 APK 的大小與 SHA-256（它不在 update.json 裡）
+$body = @("## 0050 加減碼 $Version", '', $notesJson.'zh-TW', '', '| 檔案 | 大小（bytes） | SHA-256 |', '|---|---|---|',
+  "| $(Split-Path -Leaf $setup) | $($m.windows.size) | $($m.windows.sha256) |",
+  "| $(Split-Path -Leaf $apk) | $($m.android.size) | $($m.android.sha256) |",
+  "| $(Split-Path -Leaf $wearApk) | $wearSize | $wearHash |") -join "`n"
 $bodyFile = Join-Path $signDir 'release-body.md'
 [IO.File]::WriteAllText($bodyFile, $body, (New-Object Text.UTF8Encoding $false))
 
 # 只留最新 3 版：dist\ 底下名字是 x.y.z 的資料夾照版本排序，其餘的舊資料夾與根目錄散放的檔一律清掉
 $keep = 3
-$verDirs = @(Get-ChildItem -LiteralPath $dist -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Name } -Descending)
-foreach ($old in ($verDirs | Select-Object -Skip $keep)) {
-  Remove-Item -LiteralPath $old.FullName -Recurse -Force
-  Write-Host "清掉舊版：dist\$($old.Name)"
-}
-foreach ($loose in (Get-ChildItem -LiteralPath $dist -File)) {
-  Remove-Item -LiteralPath $loose.FullName -Force
-  Write-Host "清掉 dist\ 根目錄的舊檔：$($loose.Name)"
+if (-not $Rehearse) {
+  $verDirs = @(Get-ChildItem -LiteralPath $dist -Directory | Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Name } -Descending)
+  foreach ($old in ($verDirs | Select-Object -Skip $keep)) {
+    Remove-Item -LiteralPath $old.FullName -Recurse -Force
+    Write-Host "清掉舊版：dist\$($old.Name)"
+  }
+  foreach ($loose in (Get-ChildItem -LiteralPath $dist -File)) {
+    Remove-Item -LiteralPath $loose.FullName -Force
+    Write-Host "清掉 dist\ 根目錄的舊檔：$($loose.Name)"
+  }
 }
 
-Write-Host "要上傳到 $repo 的 v$Version："
-foreach ($f in $setup, $apk, $manifest, $sig) {
+Write-Host "$(if ($Rehearse) { '（彩排）' })要上傳到 $repo 的 v$Version（$(Split-Path -Leaf $verDir)）："
+foreach ($f in $setup, $apk, $wearApk, $manifest, $sig) {
   Write-Host ("  {0}  {1:N0} bytes  sha256 {2}" -f (Split-Path -Leaf $f), (Get-Item -LiteralPath $f).Length, (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLower())
 }
 if (-not $Publish) { Write-Host '（沒加 -Publish，沒有上傳）'; exit 0 }
 
 if (-not (Get-Command gh -ErrorAction SilentlyContinue)) { throw '找不到 gh（GitHub CLI）' }
-Invoke-Native { gh release create "v$Version" $setup $apk $manifest $sig --repo $repo --title "0050 加減碼 $Version" --notes-file $bodyFile }
+Invoke-Native { gh release create "v$Version" $setup $apk $wearApk $manifest $sig --repo $repo --title "0050 加減碼 $Version" --notes-file $bodyFile }
 if ($LASTEXITCODE) { throw "gh release create 失敗（exit $LASTEXITCODE）" }
 if (-not (Test-Path -LiteralPath $released)) {
   [IO.File]::WriteAllText($released, "version`tversionCode`tdate`n", (New-Object Text.UTF8Encoding $false))

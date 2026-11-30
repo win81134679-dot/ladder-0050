@@ -1,8 +1,10 @@
 package app.ladder.work
 
+import androidx.work.Constraints
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequest
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -11,6 +13,7 @@ import app.ladder.quote.IntradayQuote
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
@@ -32,6 +35,16 @@ class Scheduler(private val wm: WorkManager, private val clock: () -> Instant = 
     for (slot in 0 until MAX_PRECLOSE_SLOTS) {
       val at = times.getOrNull(slot)?.let { nextWeekdayAt(clock(), it).toInstant() }
       ensure(preCloseName(slot), at) { delay, tag -> request<PreCloseWorker>(delay, tag, Data.Builder().putInt(KEY_SLOT, slot).build()) }
+    }
+  }
+
+  /**
+   * 盤中推手錶：有連著的手錶才排，下一個 15 分鐘的格點（09:15～13:30，見 [nextWatchSlot]）。格點固定，重排幾次都是同一個目標，
+   * App 每次啟動呼叫也不會把它一直往後推。沒有手錶就取消。
+   */
+  fun applyWatch(hasWatch: Boolean) {
+    ensure(WATCH_QUOTE, if (hasWatch) nextWatchSlot(clock()).toInstant() else null) { delay, tag ->
+      request<WatchQuoteWorker>(delay, tag, Data.EMPTY, network = true)
     }
   }
 
@@ -63,12 +76,13 @@ class Scheduler(private val wm: WorkManager, private val clock: () -> Instant = 
     }
   }
 
-  private inline fun <reified W : ListenableWorker> request(delay: Duration, tag: String, input: Data): OneTimeWorkRequest =
+  private inline fun <reified W : ListenableWorker> request(delay: Duration, tag: String, input: Data, network: Boolean = false): OneTimeWorkRequest =
     OneTimeWorkRequest.Builder(W::class.java)
       .setInitialDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
       .addTag(tag)
       .addTag(TAG_ALL)
       .setInputData(input)
+      .apply { if (network) setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()) }
       .build()
 
   companion object {
@@ -78,6 +92,10 @@ class Scheduler(private val wm: WorkManager, private val clock: () -> Instant = 
     const val KEY_ATTEMPT = "attempt"
     const val KEY_SLOT = "slot"
     const val MAX_PRECLOSE_SLOTS = 2
+    const val WATCH_QUOTE = "watch-quote"
+
+    /** 09:15、09:30…13:30：開盤第一筆成交之後才抓，最後一格接近收盤。 */
+    val WATCH_SLOTS: List<LocalTime> = (0L until 18L).map { LocalTime.of(9, 15).plusMinutes(15 * it) }
 
     fun preCloseName(slot: Int) = "preclose-$slot"
 
@@ -88,6 +106,18 @@ class Scheduler(private val wm: WorkManager, private val clock: () -> Instant = 
       if (!t.isAfter(local)) t = t.plusDays(1)
       while (t.dayOfWeek == DayOfWeek.SATURDAY || t.dayOfWeek == DayOfWeek.SUNDAY) t = t.plusDays(1)
       return t
+    }
+
+    /** 台北時間 [now] 之後（不含）的第一個盤中格點；今天沒有了就是下一個工作日 09:15。 */
+    fun nextWatchSlot(now: Instant): ZonedDateTime {
+      val local = now.atZone(IntradayQuote.TAIPEI)
+      var day: LocalDate = local.toLocalDate()
+      while (true) {
+        if (day.dayOfWeek != DayOfWeek.SATURDAY && day.dayOfWeek != DayOfWeek.SUNDAY) {
+          WATCH_SLOTS.map { day.atTime(it).atZone(IntradayQuote.TAIPEI) }.firstOrNull { it.isAfter(local) }?.let { return it }
+        }
+        day = day.plusDays(1)
+      }
     }
 
     /** "HH:mm"；格式不對的略過，重複的只留一個，依時間排序。 */

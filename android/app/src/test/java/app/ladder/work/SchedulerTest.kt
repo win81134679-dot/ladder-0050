@@ -94,6 +94,31 @@ class SchedulerTest {
     assertTrue(Scheduler.nextWeekdayAt(Instant.parse("2026-11-28T02:00:00Z"), LocalTime.of(13, 15)).dayOfWeek == DayOfWeek.MONDAY)
   }
 
+  @Test fun `手錶的盤中格點：09 15 到 13 30 每 15 分鐘，收盤後與週末排到下個工作日`() {
+    fun slot(taipei: String) = Scheduler.nextWatchSlot(java.time.LocalDateTime.parse(taipei).atZone(java.time.ZoneId.of("Asia/Taipei")).toInstant()).toString()
+    assertEquals("2026-11-30T09:15+08:00[Asia/Taipei]", slot("2026-11-30T08:00"))
+    assertEquals("2026-11-30T09:30+08:00[Asia/Taipei]", slot("2026-11-30T09:15"))
+    assertEquals("2026-11-30T13:30+08:00[Asia/Taipei]", slot("2026-11-30T13:29"))
+    assertEquals("2026-12-01T09:15+08:00[Asia/Taipei]", slot("2026-11-30T13:30"))
+    assertEquals("2026-12-07T09:15+08:00[Asia/Taipei]", slot("2026-12-04T14:00"))
+    assertEquals("2026-11-30T09:15+08:00[Asia/Taipei]", slot("2026-11-29T12:00"))
+    assertEquals(18, Scheduler.WATCH_SLOTS.size)
+  }
+
+  @Test fun `有手錶才排盤中推送、重排不往後推、要網路；沒有手錶就取消`() {
+    val s = Scheduler(wm, clock)
+    s.applyWatch(hasWatch = true)
+    val first = pending(Scheduler.WATCH_QUOTE).single()
+    // 週一 10:00 → 10:15。
+    assertEquals(Instant.parse("2026-11-30T02:15:00Z"), targetOf(first))
+    assertEquals(androidx.work.NetworkType.CONNECTED, first.constraints.requiredNetworkType)
+    clock.advance(300)
+    s.applyWatch(hasWatch = true)
+    assertEquals(first.id, pending(Scheduler.WATCH_QUOTE).single().id)
+    s.applyWatch(hasWatch = false)
+    assertEquals(0, pending(Scheduler.WATCH_QUOTE).size)
+  }
+
   @Test fun `尾盤時間格式不對的略過`() {
     assertEquals(listOf(LocalTime.of(13, 15)), Scheduler.parseTimes(listOf("25:99", "13:15", "abc", "13:15")))
   }

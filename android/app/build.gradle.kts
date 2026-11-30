@@ -44,8 +44,8 @@ android {
     applicationId = "app.ladder"
     minSdk = 29
     targetSdk = 36
-    versionCode = 5
-    versionName = "0.2.3"
+    versionCode = 6
+    versionName = "0.2.4"
     buildConfigField("String", "UPDATE_REPO", "\"win81134679-dot/ladder-0050\"")
     buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${firebase.first}\"")
     buildConfigField("String", "FIREBASE_API_KEY", "\"${firebase.second}\"")
@@ -124,6 +124,9 @@ dependencies {
   // play-services-auth (via credentials-play-services-auth) drags in fragment 1.0.0, which lint rejects for registerForActivityResult.
   implementation(libs.androidx.fragment)
   implementation("${libs.zstd.jni.get()}@aar")
+  implementation(project(":watchlink"))
+  implementation(libs.play.services.wearable)
+  implementation(libs.kotlinx.coroutines.play.services)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.androidx.work.testing)

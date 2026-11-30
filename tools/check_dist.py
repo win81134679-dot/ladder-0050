@@ -1,5 +1,6 @@
-"""發佈前檢查 dist\：update.json 的大小與 SHA-256 跟檔案一致；要公開的 exe／APK 裡沒有本機路徑。
-用法：python -I -X utf8 tools/check_dist.py [版本]   （預設 dist 裡最新的版本資料夾；結束碼 0＝過）
+"""發佈前檢查 dist\：update.json 的大小與 SHA-256 跟檔案一致；手錶 APK（不在 update.json）跟 release-body.md 的表一致；
+要公開的 exe／APK 裡沒有本機路徑。
+用法：python -I -X utf8 tools/check_dist.py [版本資料夾名]   （預設 dist 裡最新的版本資料夾；彩排寫 0.2.3-rehearse；結束碼 0＝過）
 """
 import glob
 import hashlib
@@ -58,14 +59,52 @@ def main():
         bad += bool(hit)
         print(f"  {os.path.basename(exe)}：{'沒有本機路徑' if not hit else hit}")
     apk = os.path.join(dist, "Android", m["android"]["file"])
+    bad += apk_leaks(apk)
+    bad += check_wear(dist)
+    sys.exit(1 if bad else 0)
+
+
+def apk_leaks(apk):
     with zipfile.ZipFile(apk) as z:
         hit = {}
         for name in z.namelist():
             for s, n in leaks(z.read(name)).items():
                 hit[s] = hit.get(s, 0) + n
-    bad += bool(hit)
     print(f"  {os.path.basename(apk)}：{'沒有本機路徑' if not hit else hit}")
-    sys.exit(1 if bad else 0)
+    return int(bool(hit))
+
+
+def body_rows(dist):
+    """release-body.md 的表：檔名 → (大小, SHA-256)。0.2.3 以前的表只有兩欄、沒有大小，回空的。"""
+    rows = {}
+    text = open(os.path.join(dist, "更新簽章", "release-body.md"), encoding="utf-8").read()
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == 3 and cells[1].isdigit():
+            rows[cells[0]] = (int(cells[1]), cells[2])
+    return rows
+
+
+def check_wear(dist):
+    """Wear\\ 裡的每支 APK 都要列在 release-body.md、大小與 SHA-256 一致、沒有本機路徑；表上列了但檔不在也算錯。"""
+    files = sorted(glob.glob(os.path.join(dist, "Wear", "*.apk")))
+    listed = {k: v for k, v in body_rows(dist).items() if "-wear-" in k}
+    if not files and not listed:
+        print("  手錶 APK：這一版沒有")
+        return 0
+    bad = 0
+    for f in files:
+        name = os.path.basename(f)
+        b = open(f, "rb").read()
+        want = listed.pop(name, None)
+        ok = want is not None and len(b) == want[0] and hashlib.sha256(b).hexdigest() == want[1]
+        bad += not ok
+        print(f"  wear {name}：{'大小與 SHA-256 跟 release-body.md 一致' if ok else ('沒列在 release-body.md' if want is None else '大小或 SHA-256 跟 release-body.md 不一致')}")
+        bad += apk_leaks(f)
+    for name in listed:
+        bad += 1
+        print(f"  wear {name}：release-body.md 有列，Wear\\ 裡沒有這個檔")
+    return bad
 
 
 if __name__ == "__main__":

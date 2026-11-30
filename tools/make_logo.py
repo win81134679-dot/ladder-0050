@@ -1,6 +1,6 @@
 """0050 加減碼的 LOGO：唯一的原始檔。造型＝App 的簽名「持股比例環」（實線 69%、其餘淡）＋環內往上的三階。
 產出（改了這裡就重跑，再到 desktop 跑 `cargo run --example make_icon` 產 Windows 的 icon.ico／icon.png）：
-  android/app/src/main/res/drawable/ic_launcher_foreground.xml、ic_launcher_background.xml、ic_stat_ladder.xml
+  android/app/src/main/res/drawable/ 與 android/wear/src/main/res/drawable/ 的 ic_launcher_foreground.xml、ic_launcher_background.xml、ic_stat_ladder.xml
   android/app/src/main/res/mipmap-*/ic_launcher.png（圓角方塊，Windows 圖示也從 xxxhdpi 這張縮）
   docs/logo.svg（README、GitHub 用）
 用法：python -I -X utf8 tools/make_logo.py
@@ -171,6 +171,10 @@ def main():
     write(os.path.join(draw, "ic_launcher_background.xml"), vector_background())
     stat = vector_foreground(scale=1.5, size=24)
     write(os.path.join(draw, "ic_stat_ladder.xml"), stat)
+    wear = os.path.join(ROOT, "android", "wear", "src", "main", "res", "drawable")
+    write(os.path.join(wear, "ic_launcher_foreground.xml"), vector_foreground(scale=1.0))
+    write(os.path.join(wear, "ic_launcher_background.xml"), vector_background())
+    write(os.path.join(wear, "ic_stat_ladder.xml"), stat)
     full = 1.45
     for name, size in [("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)]:
         p = os.path.join(RES, f"mipmap-{name}", "ic_launcher.png")

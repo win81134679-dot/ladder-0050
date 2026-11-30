@@ -1,0 +1,2 @@
+-keepclassmembers class app.ladder.** { *** Companion; }
+-keepclasseswithmembers class app.ladder.** { kotlinx.serialization.KSerializer serializer(...); }

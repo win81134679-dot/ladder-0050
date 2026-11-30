@@ -1,14 +1,16 @@
 ﻿# 編 Windows 安裝程式：cargo build --release → 產 firebase.json → ISCC → dist\<版本>\Windows\Ladder0050-Setup-<版本>.exe
 # 只編譯，不執行安裝檔；要裝由使用者自己雙擊。
-# 用法：powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 [-Release] [-SkipCargo] [-DryRun]
+# 用法：powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 [-Release] [-SkipCargo] [-DryRun] [-InstallerDir <資料夾>]
 #   -DryRun：只產 desktop\target\installer-stage\firebase.json 並印出它的鍵名，不編 exe、不跑 ISCC。
+#   -InstallerDir：安裝檔放哪（預設 dist\<版本>\Windows）；publish-release.ps1 -Rehearse 用它避開已發佈那版的原檔。
 #   -Release：公開發佈用。exe 裡的本機路徑（使用者資料夾、專案資料夾、cargo registry）換成中性的字，編到 target\x86_64-pc-windows-msvc\release，
 #     再檢查 exe 裡沒有本機路徑。明寫 --target 是為了讓 rustflags 不套到 build script：沿用已經編好的 build script，不重新連結（這台的防毒攔過新編的 build script）。
 [CmdletBinding()]
 param(
   [switch]$Release,
   [switch]$SkipCargo,
-  [switch]$DryRun
+  [switch]$DryRun,
+  [string]$InstallerDir
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -105,7 +107,7 @@ $isccDefines = @("/DAppVersion=$version", "/DReleaseDir=$outDir")
 $firebase = New-FirebaseJson
 if ($firebase) { $isccDefines += "/DFirebaseJson=$firebase" }
 
-$dist = Join-Path $root "dist\$version\Windows"
+$dist = if ($InstallerDir) { $InstallerDir } else { Join-Path $root "dist\$version\Windows" }
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 $ErrorActionPreference = 'Continue'
 & $iscc /Q @isccDefines "/DOutputDir=$dist" (Join-Path $root 'installer\ladder.iss')

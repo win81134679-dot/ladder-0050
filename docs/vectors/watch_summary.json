@@ -1,0 +1,104 @@
+{
+  "about": "手機推給手錶的 WatchSummary（docs/手錶.md）。手機 :app 與手錶 :wear 的測試各讀這一份：手機確認編碼後逐欄一樣，手錶確認解得開、Tile／小格文字對。數字照規格的例子手寫，不是程式輸出。",
+  "cases": [
+    {
+      "name": "盤中、真實帳戶",
+      "summary": {
+        "v": 1,
+        "generatedAt": "2026-11-27T05:12:30Z",
+        "asOf": "2026-11-26",
+        "close": 92.4,
+        "closeText": "92.40",
+        "asOfText": "11-26 收盤",
+        "live": { "price": 91.8, "source": "富果", "at": "2026-11-27T05:12:00Z", "text": "盤中 91.80（富果 13:12）" },
+        "holdings": {
+          "weight": 0.69, "stockValue": 117990.0, "cash": 53010.0, "equity": 171000.0,
+          "weightText": "69%", "equityText": "約 17.1 萬",
+          "basisText": "依盤中 91.80（富果 13:12）", "basisShort": "依盤中 91.80", "isEntryPlan": false
+        },
+        "add": {
+          "title": "下次加碼", "price": 76.0, "priceText": "76.00", "boundText": "76.00 以下",
+          "distClose": -0.1775, "distCloseText": "−17.7%", "distLive": -0.1721, "distLiveText": "−17.2%",
+          "shares": 721, "actionText": "買 721 股", "weightAfter": 0.82, "weightText": "持股 69% → 82%", "blocked": false
+        },
+        "cut": {
+          "title": "下次減碼", "price": 101.35, "priceText": "101.35", "boundText": "101.35 以上",
+          "distClose": 0.0969, "distCloseText": "+9.7%", "distLive": 0.104, "distLiveText": "+10.4%",
+          "shares": 519, "actionText": "賣 519 股", "weightAfter": 0.56, "weightText": "持股 69% → 56%", "blocked": false
+        },
+        "due": null,
+        "guard": { "text": "空頭停止加碼：沒有觸發", "active": false },
+        "entry": null
+      },
+      "now": "2026-11-27T05:20:00Z",
+      "tile": { "header": "手機 13:12 更新", "headerTone": null, "addLine": "加碼 76.00 −17.7%", "cutLine": "減碼 101.35 +9.7%" },
+      "complication": { "short": "69%", "long": "加碼 76.00／減碼 101.35", "percent": 69.0 }
+    },
+    {
+      "name": "收盤到加碼價",
+      "summary": {
+        "v": 1,
+        "generatedAt": "2026-11-27T09:05:00Z",
+        "asOf": "2026-11-27",
+        "close": 75.8,
+        "closeText": "75.80",
+        "asOfText": "11-27 收盤",
+        "live": null,
+        "holdings": {
+          "weight": 0.69, "stockValue": 117990.0, "cash": 53010.0, "equity": 171000.0,
+          "weightText": "69%", "equityText": "約 17.1 萬",
+          "basisText": "依 11-27 收盤", "basisShort": "依 11-27 收盤", "isEntryPlan": false
+        },
+        "add": {
+          "title": "成交後的下次加碼", "price": 68.2, "priceText": "68.20", "boundText": "68.20 以下",
+          "distClose": -0.1003, "distCloseText": "−10.0%", "distLive": null, "distLiveText": null,
+          "shares": 530, "actionText": "買 530 股", "weightAfter": 0.9, "weightText": "持股 82% → 90%", "blocked": false
+        },
+        "cut": {
+          "title": "成交後的下次減碼", "price": 91.0, "priceText": "91.00", "boundText": "91.00 以上",
+          "distClose": 0.2005, "distCloseText": "+20.1%", "distLive": null, "distLiveText": null,
+          "shares": 588, "actionText": "賣 588 股", "weightAfter": 0.75, "weightText": "持股 82% → 75%", "blocked": false
+        },
+        "due": { "title": "今天到加碼價", "tone": "ADD", "shares": 721, "fillDate": "2026-11-30", "actionText": "週一 11-30 開盤買 721 股", "weightText": "持股 69% → 82%" },
+        "guard": { "text": "空頭停止加碼：沒有觸發", "active": false },
+        "entry": null
+      },
+      "now": "2026-11-27T10:00:00Z",
+      "tile": { "header": "今天到加碼價", "headerTone": "ADD", "addLine": "加碼 68.20 −10.0%", "cutLine": "減碼 91.00 +20.1%" },
+      "complication": { "short": "69%", "long": "加碼 68.20／減碼 91.00", "percent": 69.0 }
+    },
+    {
+      "name": "帳戶沒填、保護中",
+      "summary": {
+        "v": 1,
+        "generatedAt": "2026-11-27T09:05:00Z",
+        "asOf": "2026-11-27",
+        "close": 92.4,
+        "closeText": "92.40",
+        "asOfText": "11-27 收盤",
+        "live": null,
+        "holdings": {
+          "weight": 0.6863, "stockValue": 34280.4, "cash": 15671.6, "equity": 49952.0,
+          "weightText": "69%", "equityText": "約 5.0 萬",
+          "basisText": "依 11-27 收盤", "basisShort": "依 11-27 收盤", "isEntryPlan": true
+        },
+        "add": {
+          "title": "下次加碼", "price": 76.0, "priceText": "76.00", "boundText": "76.00 以下",
+          "distClose": -0.1775, "distCloseText": "−17.7%", "distLive": null, "distLiveText": null,
+          "shares": 103, "actionText": "保護中：到價也不買", "weightAfter": 0.8213, "weightText": null, "blocked": true
+        },
+        "cut": {
+          "title": "下次減碼", "price": 101.35, "priceText": "101.35", "boundText": "101.35 以上",
+          "distClose": 0.0969, "distCloseText": "+9.7%", "distLive": null, "distLiveText": null,
+          "shares": 74, "actionText": "賣 74 股", "weightAfter": 0.5649, "weightText": "持股 69% → 56%", "blocked": false
+        },
+        "due": null,
+        "guard": { "text": "觸發中：收盤在 200 日均線下、均線下彎 → 到加碼價也不買，減碼照常", "active": true },
+        "entry": { "title": "今天進場（投入 5.0 萬）", "shares": 371, "amount": 34280.4, "invest": 50000.0, "actionText": "週一 11-30 開盤買 371 股（約 3.4 萬）" }
+      },
+      "now": "2026-11-29T02:00:00Z",
+      "tile": { "header": "手機 11-27 17:05 更新", "headerTone": null, "addLine": "加碼 76.00 −17.7%", "cutLine": "減碼 101.35 +9.7%" },
+      "complication": { "short": "69%", "long": "加碼 76.00／減碼 101.35", "percent": 68.63 }
+    }
+  ]
+}

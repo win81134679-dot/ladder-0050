@@ -20,6 +20,13 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
+      <!-- 手錶的「在手機上開啟」：RemoteActivityHelper 只送 VIEW＋BROWSABLE 的 intent，只開首頁、不帶參數。 -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="ladder0050" android:host="home" />
+      </intent-filter>
     </activity>
     <provider
       android:name="androidx.core.content.FileProvider"

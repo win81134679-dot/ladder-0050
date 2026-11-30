@@ -52,6 +52,9 @@ android\                 Kotlin／Compose App（AGP 9、Gradle 9.6，設定沿�
     quote\ work\ update\ 盤中現價（富果→證交所）、WorkManager（17:00 更新、13:15／13:20 尾盤、入金提醒）與通知、GitHub 更新
     net\                 白名單 HTTP（每一跳轉址重對白名單）
     ui\                  四頁（Home／Account／History／Settings）、Components、Theme、AppModel（plan()、depositSplit()）
+    watch\               首頁→WatchSummary、Data Layer 推送（WatchPublisher、WatchSync），盤中有手錶時 WatchQuoteWorker 每 15 分鐘
+  watchlink\             手機與手錶共用的 WatchSummary 型別與 JSON（純 JVM，唯一一份定義）
+  wear\                  Wear OS 手錶 App（同 applicationId app.ladder、同一把簽章）：App、Tile、錶面小格；只顯示、不連網；規格 docs\手錶.md
 desktop\                 Rust workspace：crates\ladder-core（同一套引擎、Ledger、feather、finlab、backup、sync、oauth（Google 登入）、update、quote）、
                          ladder-cli（ladder.exe：fetch／next／sim／backup／sync／update，測試與腳本用；sync 不能登入，沿用 GUI 存的 refreshToken）、ladder-gui（eframe，四頁）、
                          ladder-admin（發行者工具：發行金鑰、產生並簽 update.json，不進安裝檔）
@@ -79,7 +82,8 @@ PROGRESS.md              經過與接續交接
 # Android（測試＋release APK；release 用 signing\ 的金鑰，沒有就退到 debug 金鑰）
 $env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"; $env:ANDROID_HOME="$env:LOCALAPPDATA\Android\Sdk"
 cd android; .\gradlew.bat :app:testDebugUnitTest :app:assembleRelease; .\gradlew.bat --stop
-.\gradlew.bat recordRoborazziDebug            # 截圖輸出到 .impeccable\review\
+.\gradlew.bat recordRoborazziDebug            # 截圖輸出到 .impeccable\review\（手機 phone-*、手錶 watch-*）
+.\gradlew.bat :wear:testDebugUnitTest :wear:assembleRelease   # 手錶；Tile 版面在 Robolectric 截不到，要實機看
 # Windows
 cd desktop; cargo test --workspace; cargo build --release   # target\release\ladder-gui.exe、ladder.exe
 .\target\release\ladder-gui.exe --screenshot <png> --demo home|home-due|account|history|settings --theme light|dark --data-dir <暫存>
@@ -98,11 +102,15 @@ powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 [-Release]   
 powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -DryRun      # 只產 desktop\target\installer-stage\firebase.json、印鍵名
 ```
 
+- `-Rehearse`：用已發佈的版本號也能跑整套建置與自驗，產出放 `dist\<版本>-rehearse\`、不清舊版、不能跟 `-Publish` 一起用；跑完自己刪掉那個資料夾。
+- 手錶 APK `dist\<版本>\Wear\ladder-0050-wear-<版本>.apk` 跟著 Release 上傳（不進 `update.json`，手錶不會自動更新，用無線偵錯 `adb install` 裝）。
 - 四個檔：`Ladder0050-Setup-<版本>.exe`、`ladder-0050-<版本>.apk`、`update.json`、`update.sig`（規格在 `docs\同步與更新.md`〈自動更新〉，安裝檔在 `docs\安裝程式.md`）。
 - 發行私鑰 `keys\update-signing.key`（不進版本庫，遺失＝已安裝的程式再也收不到更新、外流＝誰都能推程式，見 `keys\README.txt`）。
   公鑰內建在 `update.rs` 的 `PUBLIC_KEY` 與 `UpdateChecker.kt` 的 `UpdateKeys.PUBLIC_KEY_HEX`，Rust 測試會檢查兩邊一致。不要重跑 `ladder-admin keygen`（已存在會拒絕）。
 - `ladder-admin`（`desktop\crates\ladder-admin`）只給發行者用，不進安裝檔：`keygen`／`pubkey`／`manifest`／`sign`／`verify`。
-- 建 GitHub repo、`-Publish`、`git push` 都要使用者同意；腳本不加 `-Publish` 不碰 GitHub。發佈成功才寫 `release-notes\released.tsv`，之後的 versionCode 必須比它大。
+- **做完就自動發，不必問**（使用者 2026-11-30：「以後自動發佈 不用我講」）：一批改動測試全綠、dry-run 自驗過，就 commit、`git push`、`-Publish`，再 commit＋push `released.tsv`，回報時講發了哪一版。
+  測試沒全綠、dry-run 自驗失敗、或改動做到一半，不發。腳本自動清到只剩最新 3 版照舊；其他刪 release、改 repo 設定、換簽章鑰匙仍要先問。
+  腳本不加 `-Publish` 不碰 GitHub。發佈成功才寫 `release-notes\released.tsv`，之後的 versionCode 必須比它大。
 - `-Release` 會用 `--remap-path-prefix` 拿掉 exe 裡的本機路徑並檢查（舊的 `target\release\ladder-gui.exe` 裡有 548 處 `%USERPROFILE%`），編到 `target\x86_64-pc-windows-msvc\release`。
 - `docs\vectors\update_sample.json`／`.sig` 是 0.1.0 dry-run 的產物，兩個平台的測試用它確認「ladder-admin 簽的用內建公鑰驗得過」。換鑰匙時要一起重產。
 

@@ -68,6 +68,13 @@
 - 使用者「持倉應該要用即時行情去做即時更新」「並進0.2.3」：首頁持股環與帳戶頁持倉卡盤中用盤中成交價（Android engine/Valuation.kt、Windows valuation.rs），小字「依盤中 91.80（富果 13:12）」／「依 11-27 收盤」；加減碼價、到價、建議股數、進場試算、歷史照收盤。前景盤中每 60 秒抓一次（Android repeatOnLifecycle(RESUMED)、Windows schedule::quote_wait）。最佳買價與昨收不算盤中成交。
 - 測試：Rust 全過；Android Debug 263／Release 194 個 0 失敗。
 
+## 2026-11-30 上午：手錶版（Wear OS）
+
+- 使用者「做android手錶版本」。規格 `docs/手錶.md`，做法沿用持股看板：手機算、經 Data Layer 推 `WatchSummary`，手錶只顯示（App、Tile、錶面小格），不連網、不登入。
+- 新模組 `:watchlink`（共用型別）、`:wear`（同 applicationId app.ladder、同一把簽章，實測兩支 APK 憑證相同）。盤中有手錶時手機背景每 15 分鐘推一次。
+- 測試：:app Debug 278／Release 209、:wear 15，0 失敗；手錶截圖 15 張（watch-*.png，看過、沒被圓角切掉）。Tile 版面、真的 Data Layer、錶面小格還沒實機跑過。
+- 發版工具一起編手錶 APK（`dist/<版本>/Wear/`、Release 第 5 個附檔、check_dist 也掃），加 `-Rehearse`。手錶這版不自動更新，用無線偵錯 adb install。還沒發版。
+
 ## 接續交接
 
 1. `cctodo attach "0050 加減碼 Android App"` 看板塊。

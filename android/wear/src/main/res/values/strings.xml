@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">0050 加減碼</string>
+  <string name="tile_label">0050 持股</string>
+  <string name="tile_description">持股比例與下一個加碼價、減碼價</string>
+  <string name="complication_label">0050 持股</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 由 tools/make_logo.py 產生，不要手改。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group>
+    <path android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.32" android:strokeWidth="7"
+      android:pathData="M32.615,62.467 A23,23 0 0,1 54,31" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="7" android:strokeLineCap="round"
+      android:pathData="M54,31 A23,23 0 1,1 32.615,62.467" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round"
+      android:pathData="M44.5,63.5 L50.5,63.5 L50.5,57.5 L56.5,57.5 L56.5,51.5 L62.5,51.5 L62.5,44.5" />
+  </group>
+</vector>

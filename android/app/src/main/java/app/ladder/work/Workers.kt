@@ -20,6 +20,22 @@ class DailyUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
       app.scheduler.cancelRetry()
     }
     app.scheduler.apply(app.store.settings.value)
+    runCatching { app.watch.push() }
+    runCatching { app.scheduler.applyWatch(app.watchData.hasWatch()) }
+    Result.success()
+  }
+}
+
+/** 盤中背景推手錶：抓一次盤中價、推一次、排下一格。手錶沒連著就不抓，也不再排。 */
+class WatchQuoteWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+  override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    val app = applicationContext as LadderApp
+    val hasWatch = app.watchData.hasWatch()
+    if (hasWatch) {
+      app.watch.offerQuote(runCatching { app.quote.fetch() }.getOrNull())
+      runCatching { app.watch.push() }
+    }
+    app.scheduler.applyWatch(hasWatch)
     Result.success()
   }
 }

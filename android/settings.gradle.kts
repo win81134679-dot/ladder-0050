@@ -32,4 +32,4 @@ plugins {
 
 rootProject.name = "ladder"
 
-include(":app")
+include(":app", ":wear", ":watchlink")

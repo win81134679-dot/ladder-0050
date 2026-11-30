@@ -48,7 +48,7 @@ class WatchSummariesTest {
     assertEquals("約${nb}17.0${nb}萬", w.holdings.equityText)
     // 未實現損益＝市值 117,228.6 − 成本 110,371 ＝ 6,857.6，手錶只寫金額不寫 %。
     assertEquals(6_857.6, w.holdings.pnl!!, 0.01)
-    assertEquals("未實現損益${nb}+6,858", w.holdings.pnlText)
+    assertEquals("未實現損益${nb}+6,858${nb}元", w.holdings.pnlText)
     // 6,857.6 ÷ 成本 110,371 ＝ 6.2%，手錶環中央的大字。
     assertEquals("+6.2%", w.holdings.pnlPctText)
     assertEquals("依盤中${nb}91.80（富果${nb}13:12）", w.holdings.basisText)

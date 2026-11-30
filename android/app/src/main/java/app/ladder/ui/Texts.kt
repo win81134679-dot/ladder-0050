@@ -28,13 +28,13 @@ object Texts {
   fun totalPnl(p: app.ladder.Position, price: Double): String =
     Fmt.signedMoney(p.totalPnl(price)) + (p.totalPnlPct(price)?.let { "（${Fmt.pct(it, sign = true)}）" } ?: "")
 
-  /** 手錶上那一行：「未實現損益 +1.2 萬」，只寫金額（使用者 2026-11-30：「不用寫百分比」）。 */
+  /** 手錶「持股 69%」上面那行：「未實現損益 +6,858 元」，完整金額（使用者 2026-11-30：「持股 71% 上方要寫未實現損益XXXX原」）。 */
   /** 手錶中央大字：未實現損益占成本「+6.2%」；成本不是正數回 null。 */
   fun unrealizedPct(p: app.ladder.Position, price: Double): String? =
     p.costBasis.takeIf { it > 0 }?.let { Fmt.pct(p.unrealizedPnl(price) / it, sign = true) }
 
   fun unrealizedShort(p: app.ladder.Position, price: Double): String =
-    "未實現損益${Fmt.NB}${Fmt.signedWan(p.unrealizedPnl(price))}"
+    "未實現損益${Fmt.NB}${Fmt.signedMoney(p.unrealizedPnl(price))}${Fmt.NB}元"
 
   fun source(s: app.ladder.quote.QuoteSource): String = if (s == app.ladder.quote.QuoteSource.FUGLE) "富果" else "證交所"
 

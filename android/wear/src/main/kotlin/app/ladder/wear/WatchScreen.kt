@@ -120,10 +120,10 @@ private fun RingBlock(s: WatchSummary) {
       labelColor = if (pct != null) pnlColor(h.pnl) else Color.Unspecified,
       description = pct?.let { "未實現損益 $it，股票 ${h.weightText}" } ?: "股票 ${h.weightText}",
     )
+    h.pnlText?.let { Text(it, style = MaterialTheme.typography.labelMedium.merge(Tnum), color = pnlColor(h.pnl)) }
     if (pct != null) Text("持股$NB${h.weightText}", style = MaterialTheme.typography.labelMedium.merge(Tnum))
     Text(h.basisShort, style = MaterialTheme.typography.labelSmall.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("總資產$NB${h.equityText}", style = MaterialTheme.typography.labelMedium.merge(Tnum))
-    if (pct == null) h.pnlText?.let { Text(it, style = MaterialTheme.typography.labelMedium.merge(Tnum), color = pnlColor(h.pnl)) }
     if (h.isEntryPlan) Text("今天進場試算", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
   }
 }

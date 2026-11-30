@@ -66,7 +66,10 @@ private fun MaterialScope.holdings(m: TileModel, onClick: Clickable): LayoutElem
       column(
         box(ring, text(m.centerText.layoutString, typography = Typography.TITLE_MEDIUM, color = m.centerTone?.let(::toneColor) ?: colorScheme.onSurface), width = dp(RING_DP), height = dp(RING_DP)),
         spacer(height = dp(4f)),
-        *listOfNotNull(m.pnlLine?.let { text(it.layoutString, typography = Typography.BODY_SMALL, color = m.pnlTone?.let(::toneColor) ?: colorScheme.onSurface, maxLines = 1) }).toTypedArray(),
+        *listOfNotNull(
+          m.pnlLine?.let { text(it.layoutString, typography = Typography.BODY_SMALL, color = m.pnlTone?.let(::toneColor) ?: colorScheme.onSurface, maxLines = 1) },
+          m.weightLine?.let { text(it.layoutString, typography = Typography.BODY_SMALL, maxLines = 1) },
+        ).toTypedArray(),
         text(m.addLine.layoutString, typography = Typography.BODY_SMALL, color = ADD, maxLines = 1),
         text(m.cutLine.layoutString, typography = Typography.BODY_SMALL, color = CUT, maxLines = 1),
         width = expand(),

@@ -75,6 +75,12 @@ object Fmt {
     if (abs(x - Math.rint(x)) < 1e-9) shares(Math.rint(x).toLong()) else String.format(Locale.TAIWAN, "%,.2f", x).trimEnd('0').trimEnd('.')
   /** 「5.5 萬」這種口語金額，一萬以下照實寫；數字與單位之間用不換行空格，折行不會把「萬」單獨推到下一行。 */
   fun wan(x: Double): String = if (abs(x) >= 10_000) String.format(Locale.TAIWAN, "%.1f%s萬", x / 10_000, NB) else money(x)
+  /** 帶正負號的「萬」：+1.2 萬、−3,456。 */
+  fun signedWan(x: Double): String = when {
+    x.roundToLong() > 0 -> "+${wan(x)}"
+    x.roundToLong() < 0 -> "−${wan(-x)}"
+    else -> "0"
+  }
   const val NB = NotificationText.NB
   private val KEEP = Regex("下個交易日|開盤|週[一二三四五六日]|預備金|加碼價|減碼價|其餘|手續費|上次更新|下次|成交價|參考價|總資產|持股|入金|收盤|會先問你|驗證")
   /**

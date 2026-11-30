@@ -45,6 +45,9 @@ fn every_ledger_case_matches() {
         near("feesPaid", p.fees_paid);
         near("netDeposits", p.net_deposits);
         near("refPrice", p.ref_price);
+        let invested = opening.shares * opening.avg_cost + opening.cash + p.net_deposits;
+        assert!((p.invested() - invested).abs() <= 1e-6, "{name}：投入本金＝期初＋淨入金");
+        assert!((p.total_pnl(100.0) - (p.shares * 100.0 + p.cash - invested)).abs() <= 1e-6, "{name}：總損益＝總資產−投入本金");
         let want_date = e["refDate"].as_str().unwrap();
         assert_eq!(p.ref_date.map(|d| d.to_string()).unwrap_or_default(), want_date, "{name}：refDate");
     }

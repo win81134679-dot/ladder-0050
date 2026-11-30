@@ -126,6 +126,9 @@ fn position_card(app: &App, ui: &mut Ui, p: &Palette) {
             widgets::stat_row(l, "市值", &fmt::money(value), p.on_surface);
             widgets::stat_row(l, "未實現損益", &format!("{}{unreal_pct}", fmt::signed_money(unreal)), pnl_color(unreal));
             widgets::stat_row(l, "已實現損益", &fmt::signed_money(pos.realized_pnl), pnl_color(pos.realized_pnl));
+            let total = pos.total_pnl(price);
+            let total_pct = if pos.invested() > 0.0 { format!("（{}）", fmt::signed_pct(total / pos.invested())) } else { String::new() };
+            widgets::stat_row(l, "總損益", &format!("{}{total_pct}", fmt::signed_money(total)), pnl_color(total));
             let r = &mut cols[1];
             widgets::stat_row(r, "預備金", &fmt::money(pos.cash), p.on_surface);
             widgets::stat_row(r, "總資產", &fmt::money(value + pos.cash), p.on_surface);

@@ -46,6 +46,9 @@ class WatchSummariesTest {
     assertEquals(0.6887, w.holdings.weight, 0.0001)
     assertEquals("69%", w.holdings.weightText)
     assertEquals("約${nb}17.0${nb}萬", w.holdings.equityText)
+    // 總損益＝117,228.6 − 成本 110,371 ＋ 已實現 0 ＝ 6,857.6；本金 110,371 ＋ 53,000 ＝ 163,371，+4.2%。
+    assertEquals(6_857.6, w.holdings.pnl!!, 0.01)
+    assertEquals("總損益${nb}+6,858（+4.2%）", w.holdings.pnlText)
     assertEquals("依盤中${nb}91.80（富果${nb}13:12）", w.holdings.basisText)
     assertEquals("依盤中${nb}91.80", w.holdings.basisShort)
     assertFalse(w.holdings.isEntryPlan)

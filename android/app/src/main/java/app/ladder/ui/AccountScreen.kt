@@ -242,6 +242,7 @@ private fun PositionCard(pos: Position, valuation: Valuation?) {
         // 帳戶頁一律寫完整數字，「萬」只用在首頁摘要。
         StatRow("市值（$basisWord${Fmt.NB}${Fmt.price(valuation.price)}）", Fmt.money(m.stockValue))
         StatRow("未實現損益", "${Fmt.signedMoney(un)}（${Fmt.pct(unPct, sign = true)}）", valueColor = pnlColor(un))
+        StatRow("總損益", Texts.totalPnl(pos, valuation.price), Modifier.testTag("total-pnl"), valueColor = pnlColor(pos.totalPnl(valuation.price)))
         StatRow("總資產", Fmt.money(m.equity))
         StatRow("持股比例", Fmt.pct(m.weight))
       } else {

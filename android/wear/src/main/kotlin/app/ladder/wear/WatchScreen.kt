@@ -116,6 +116,7 @@ private fun RingBlock(s: WatchSummary) {
     Ring(h.weight, h.weightText, dashed = h.isEntryPlan, guard = guardActive, halo = s.due?.tone?.let(WatchColors::tone))
     Text(h.basisShort, style = MaterialTheme.typography.labelSmall.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
     Text("總資產$NB${h.equityText}", style = MaterialTheme.typography.labelMedium.merge(Tnum))
+    h.pnlText?.let { Text(it, style = MaterialTheme.typography.labelMedium.merge(Tnum), color = pnlColor(h.pnl)) }
     if (h.isEntryPlan) Text("今天進場試算", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
   }
 }
@@ -210,4 +211,12 @@ private fun Footer(view: WatchView.Ready) {
     color = if (view.stale) Color(WatchColors.WARN) else MaterialTheme.colorScheme.onSurfaceVariant,
     textAlign = TextAlign.Center,
   )
+}
+
+/** 台股慣例：賺紅、賠綠（同手機 pnlColor）。 */
+@Composable
+private fun pnlColor(x: Double?): Color = when {
+  x == null || kotlin.math.abs(x) < 0.5 -> MaterialTheme.colorScheme.onSurface
+  x > 0 -> Color(WatchColors.ADD)
+  else -> Color(WatchColors.CUT)
 }

@@ -57,6 +57,8 @@ class LedgerTest {
         continue
       }
       val p = Ledger.position(opening, trades, moves, rules, bars)
+      assertEquals("$name：投入本金＝期初＋淨入金", opening.shares * opening.avgCost + opening.cash + p.netDeposits, p.invested(), 1e-6)
+      assertEquals("$name：總損益＝總資產−投入本金", p.shares * 100.0 + p.cash - p.invested(), p.totalPnl(100.0), 1e-6)
       val x = c["expect"]!!.jsonObject
       assertEquals("$name 股數", x.d("shares"), p.shares, 1e-9)
       assertEquals("$name 均價", x.d("avgCost"), p.avgCost, 1e-9)

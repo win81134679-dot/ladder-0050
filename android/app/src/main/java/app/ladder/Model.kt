@@ -125,6 +125,15 @@ data class Position(
   fun account(): Account = Account(shares, cash, refPrice, refDate)
   fun marketValue(price: Double): Double = shares * price
   fun unrealizedPnl(price: Double): Double = shares * price - costBasis
+
+  /** 投入本金：期初（股票成本＋預備金）加淨入金。買賣只在股票與預備金之間搬，手續費與損益記在已實現裡，所以它不變。 */
+  fun invested(): Double = costBasis + cash - realizedPnl
+
+  /** 總損益＝未實現＋已實現＝總資產−投入本金。 */
+  fun totalPnl(price: Double): Double = unrealizedPnl(price) + realizedPnl
+
+  /** 總損益占投入本金的比例；本金不是正數回 null。 */
+  fun totalPnlPct(price: Double): Double? = invested().takeIf { it > 0 }?.let { totalPnl(price) / it }
 }
 
 /** DEPOSIT／WITHDRAW 是入金出金（金額進出預備金）；CONTRIB_BUY 是入金那筆照政策要買的部分。 */

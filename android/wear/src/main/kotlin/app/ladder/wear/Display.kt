@@ -114,6 +114,9 @@ data class TileModel(
   val dashed: Boolean,
   val addLine: String,
   val cutLine: String,
+  /** 「總損益 +1.2 萬（+8.2%）」；進場試算或舊版手機沒送時 null。[pnlTone] 賺 ADD（紅）、賠 CUT（綠）。 */
+  val pnlLine: String? = null,
+  val pnlTone: Tone? = null,
 )
 
 fun tileModel(v: WatchView.Ready): TileModel {
@@ -127,6 +130,8 @@ fun tileModel(v: WatchView.Ready): TileModel {
     dashed = s.holdings.isEntryPlan,
     addLine = "加碼$NB${s.add.priceText}$NB${s.add.distCloseText}",
     cutLine = "減碼$NB${s.cut.priceText}$NB${s.cut.distCloseText}",
+    pnlLine = s.holdings.pnlText,
+    pnlTone = s.holdings.pnl?.let { if (it >= 0.5) Tone.ADD else if (it <= -0.5) Tone.CUT else null },
   )
 }
 

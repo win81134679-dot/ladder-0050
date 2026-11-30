@@ -20,6 +20,16 @@ pub struct Position {
 }
 
 impl Position {
+    /// 投入本金：期初（股票成本＋預備金）加淨入金。買賣只在股票與預備金之間搬，手續費與損益記在已實現裡，所以它不變。
+    pub fn invested(&self) -> f64 {
+        self.cost_basis + self.cash - self.realized_pnl
+    }
+
+    /// 總損益＝未實現＋已實現＝總資產−投入本金。
+    pub fn total_pnl(&self, price: f64) -> f64 {
+        self.shares * price - self.cost_basis + self.realized_pnl
+    }
+
     pub fn account(&self) -> Account {
         Account { shares: self.shares, cash: self.cash, ref_price: self.ref_price, ref_date: self.ref_date }
     }

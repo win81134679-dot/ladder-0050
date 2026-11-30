@@ -24,6 +24,14 @@ object Texts {
     is app.ladder.engine.PriceBasis.Close -> "依${Fmt.NB}${b.date.drop(5)}${Fmt.NB}收盤"
   }
 
+  /** 帳戶頁「總損益」那格：「+12,345（+8.2%）」。 */
+  fun totalPnl(p: app.ladder.Position, price: Double): String =
+    Fmt.signedMoney(p.totalPnl(price)) + (p.totalPnlPct(price)?.let { "（${Fmt.pct(it, sign = true)}）" } ?: "")
+
+  /** 手錶上那一行：「總損益 +1.2 萬（+8.2%）」。 */
+  fun totalPnlShort(p: app.ladder.Position, price: Double): String =
+    "總損益${Fmt.NB}${Fmt.signedWan(p.totalPnl(price))}" + (p.totalPnlPct(price)?.let { "（${Fmt.pct(it, sign = true)}）" } ?: "")
+
   fun source(s: app.ladder.quote.QuoteSource): String = if (s == app.ladder.quote.QuoteSource.FUGLE) "富果" else "證交所"
 
   /** 是不是今天收盤後的價（成交在 13:30 以後）；首頁、手錶的現價行與「距…」標籤看它換字。 */

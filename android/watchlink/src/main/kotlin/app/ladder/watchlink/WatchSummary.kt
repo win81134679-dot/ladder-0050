@@ -41,6 +41,7 @@ data class Live(val price: Double, val source: String, val at: String, val text:
 /**
  * 持股環：[basisText] 跟手機環下那行一樣（「依盤中 91.80（富果 13:12）」／「依 11-27 收盤」），[basisShort] 是手錶用的短版。
  * [isEntryPlan]＝帳戶沒填，這是今天進場的試算。
+ * [pnl]／[pnlText]「總損益 +1.2 萬（+8.2%）」：未實現＋已實現，跟手機帳戶頁同算法、用 [basisText] 那個價；進場試算時 null（0.2.7 加的，舊版手機不送）。
  */
 @Serializable
 data class Holdings(
@@ -53,6 +54,8 @@ data class Holdings(
   val basisText: String,
   val basisShort: String,
   val isEntryPlan: Boolean,
+  val pnl: Double? = null,
+  val pnlText: String? = null,
 )
 
 /**

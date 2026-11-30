@@ -311,6 +311,21 @@ class Store(
     _sync.value = _sync.value.copy(dirty = true)
   }
 
+  /** 套用 [incoming] 時，這台有、它沒有的金鑰會被留下來（見 [applyBackup]）。 */
+  fun keepsLocalSecrets(incoming: BackupPayload): Boolean {
+    val s = settings.value
+    return (incoming.settings.finlabToken.isBlank() && s.finlabToken.isNotBlank()) ||
+      (incoming.settings.fugleApiKey.isBlank() && s.fugleApiKey.isNotBlank())
+  }
+
+  /** 留下的金鑰雲端還沒有：標成要上傳（不算使用者改內容，不改 contentUpdatedAt）。 */
+  fun markSecretsUnsynced() {
+    synchronized(lock) {
+      markDirty()
+      persist()
+    }
+  }
+
   fun markUpdateChecked(at: Instant = clock()) {
     synchronized(lock) {
       _updateCheckedAt.value = at

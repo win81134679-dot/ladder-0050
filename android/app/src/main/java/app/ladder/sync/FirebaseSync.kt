@@ -231,7 +231,14 @@ class FirebaseSync(
         remote == null -> upload(seq, Precondition.NotExists)?.let { return it }
         base != null && remote.updateTime == base ->
           if (!dirty) return SyncOutcome.UpToDate else upload(seq, Precondition.At(remote.updateTime))?.let { return it }
-        !dirty -> return applyRemote(remote, seq)
+        !dirty -> {
+          // 這台有、雲端沒有的金鑰套用時會留下來，這台就跟雲端不一樣了：標成要上傳，下一圈帶著金鑰傳上去
+          // （先貼金鑰才登入的新機器第一輪是套用雲端，不這樣做金鑰永遠傳不上去；2026-11-30 使用者實機：「API還不是不會同步」）
+          val keepsSecrets = store.keepsLocalSecrets(remote.payload)
+          val pulled = applyRemote(remote, seq)
+          if (!keepsSecrets) return pulled
+          store.markSecretsUnsynced()
+        }
         else -> return SyncOutcome.Conflict(remote.payload, remote.updatedAt, remote.updateTime, store.toBackup(forCloud = true), store.contentUpdatedAt.value)
       }
     }

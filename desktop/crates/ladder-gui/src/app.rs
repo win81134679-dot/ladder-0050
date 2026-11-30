@@ -701,12 +701,18 @@ impl App {
             self.sync_msg = Some((false, errors::sync(&e)));
             return;
         }
+        let keeps_secrets = sync::keeps_local_secrets(&remote.payload, &self.st);
         self.st = merge_token(remote.payload, &self.st);
         self.recompute();
         self.dirty_since = None;
         self.write_files();
         self.sync_conflict = None;
         self.sync_state.synced(remote.update_time, Utc::now(), sync::Dir::FromCloud);
+        if keeps_secrets {
+            self.sync_state.mark_dirty();
+            self.edit_seq += 1;
+            self.auto.note_edit(Instant::now());
+        }
         self.save_sync_state();
         self.sync_msg = Some((true, "已套用雲端那一份，原本的存成 backup.before-sync.json".into()));
     }
@@ -1116,6 +1122,8 @@ mod tests {
     fn remote(shares: f64, version: &str) -> sync::Remote {
         let mut p = BackupPayload::default();
         p.opening.shares = shares;
+        p.settings.finlab_token = "FAKE-cloud-finlab".into();
+        p.settings.fugle_api_key = "FAKE-cloud-fugle".into();
         sync::Remote { payload: p, updated_at: Utc::now(), update_time: version.into() }
     }
 
@@ -1136,6 +1144,22 @@ mod tests {
         assert_eq!((app.sync_state.dirty, app.sync_state.base.as_deref(), app.st.opening.shares), (Some(false), Some("v9"), 7.0), "套用雲端那份不算改");
         assert_eq!(app.edit_seq, seq);
         assert!(app.paths.app_dir.join("backup.before-sync.json").exists(), "套用前先留這台原本的");
+    }
+
+    #[test]
+    fn applying_a_cloud_copy_without_keys_keeps_this_machines_keys_and_uploads_them_next() {
+        let mut app = app();
+        app.st.settings.finlab_token = "FAKE-finlab".into();
+        let mut no_keys = remote(7.0, "v9");
+        no_keys.payload.settings.finlab_token.clear();
+        no_keys.payload.settings.fugle_api_key.clear();
+        app.apply_remote(no_keys);
+        assert_eq!(app.st.settings.finlab_token, "FAKE-finlab", "雲端沒金鑰不能把這台的清掉");
+        assert_eq!((app.sync_state.dirty, app.sync_state.base.as_deref()), (Some(true), Some("v9")), "這台有、雲端沒有的金鑰要再上傳");
+        let mut with_keys = remote(7.0, "v10");
+        with_keys.payload.settings.finlab_token = "FAKE-other".into();
+        app.apply_remote(with_keys);
+        assert_eq!((app.st.settings.finlab_token.as_str(), app.sync_state.dirty), ("FAKE-other", Some(false)), "雲端有金鑰就用雲端的，不必再傳");
     }
 
     #[test]
@@ -1171,9 +1195,13 @@ mod tests {
         let mut app = app();
         app.st.settings.finlab_token = "FAKE-TOKEN".into();
         app.st.settings.fugle_api_key = "FAKE-FUGLE".into();
-        let out = outcome(&app, SyncOp::Round { auto: true }, Ok(SyncDone::Apply(Box::new(remote(7.0, "v5")))));
+        let mut no_keys = remote(7.0, "v5");
+        no_keys.payload.settings.finlab_token.clear();
+        no_keys.payload.settings.fugle_api_key.clear();
+        let out = outcome(&app, SyncOp::Round { auto: true }, Ok(SyncDone::Apply(Box::new(no_keys))));
         app.finish_sync(out);
         assert_eq!((app.st.opening.shares, app.st.settings.finlab_token.as_str(), app.st.settings.fugle_api_key.as_str()), (7.0, "FAKE-TOKEN", "FAKE-FUGLE"));
+        assert_eq!(app.sync_state.dirty, Some(true), "留下的金鑰下一輪要傳上去");
     }
 
     #[test]

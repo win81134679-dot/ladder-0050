@@ -67,7 +67,7 @@ signing\                 Android 簽章金鑰 ladder-release.jks＋keystore.prop
 keys\                    發行私鑰 update-signing.key（簽 update.json；不進版本庫，靠每週備份）
 installer\               Inno Setup 腳本 ladder.iss＋繁中語言檔
 release-notes\           每一版的更新說明 <版本>.json、發佈紀錄 released.tsv
-dist\                    每版一個資料夾 <版本>\Android、Windows、更新簽章；發版工具只留最新 3 版（不進版本庫）
+dist\                    每版一個資料夾 <版本>\Android、Windows、更新簽章；發版工具只留最新 3 版，GitHub Releases 也只留最新 3 版（-Publish 時自動刪舊的連 tag）（不進版本庫）
 google-services.json     Firebase 專案設定（不進版本庫；Android 建置時讀成 BuildConfig 預設）
 oauth.json               Google OAuth 用戶端 ID 與桌面密鑰（不進版本庫；build-installer.ps1 把 projectId、apiKey、desktopClientId、desktopClientSecret 寫成安裝檔裡 exe 旁的 firebase.json）
 PROGRESS.md              經過與接續交接

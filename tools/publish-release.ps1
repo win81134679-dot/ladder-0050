@@ -1,7 +1,7 @@
 ﻿# 發佈新版本到 github.com/win81134679-dot/ladder-0050 的 Releases（兩個平台的自動更新都讀它）。
 # 用法：powershell -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Version 0.2.0 -Notes release-notes\0.2.0.json [-Publish] [-SkipBuild]
 #   不加 -Publish：檢查版本號 → 編 release APK 與 Windows 安裝檔 → 產生並簽 update.json → 用程式內建公鑰驗一次 → 列出要上傳的四個檔。不碰 GitHub。
-#   加 -Publish：再 gh release create v<版本>，成功後記到 release-notes\released.tsv。所有已安裝的手機與電腦都會收到這個更新，發之前先確認。
+#   加 -Publish：再 gh release create v<版本>，成功後記到 release-notes\released.tsv，並把 GitHub 上第 4 舊以後的 release（連 tag）刪掉。所有已安裝的手機與電腦都會收到這個更新，發之前先確認。
 #   -SkipBuild：沿用 dist\<版本>\ 裡已經編好的 APK 與安裝檔，只重產 update.json 與簽章。
 # 產出放 dist\<版本>\Android\（APK）、Windows\（安裝檔）、更新簽章\（update.json、update.sig、release-body.md）。
 # dist\ 只留版本最新的 3 個資料夾，更舊的與 dist\ 根目錄散放的舊檔每次跑完都清掉（使用者 2026-11-30：「以後只留近3個版本並分類好資料夾」）。
@@ -136,3 +136,11 @@ if (-not (Test-Path -LiteralPath $released)) {
 }
 [IO.File]::AppendAllText($released, "$Version`t$versionCode`t$(Get-Date -Format yyyy-MM-dd)`n", (New-Object Text.UTF8Encoding $false))
 gh release view "v$Version" --repo $repo --json tagName,assets --jq '.tagName, .assets[].name'  # jq 字串不能含雙引號：PS 5.1 傳給外部指令時會拆成兩個參數
+
+# GitHub 也只留最新 3 版（使用者 2026-11-30：「現在開始保留3個版本」）。程式查更新只看最新那版，刪舊的不影響已安裝的程式。
+$tags = @(Invoke-Native { gh release list --repo $repo --limit 100 --json tagName --jq '.[].tagName' } | Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Sort-Object { [version]$_.Substring(1) } -Descending)
+if ($LASTEXITCODE) { Write-Warning "列不出 GitHub 上的 release，這次沒清舊版（exit $LASTEXITCODE）"; exit 0 }
+foreach ($old in ($tags | Select-Object -Skip $keep)) {
+  Invoke-Native { gh release delete $old --repo $repo --yes --cleanup-tag }
+  if ($LASTEXITCODE) { Write-Warning "刪不掉 GitHub 上的 $old（exit $LASTEXITCODE）" } else { Write-Host "GitHub 清掉舊版：$old" }
+}

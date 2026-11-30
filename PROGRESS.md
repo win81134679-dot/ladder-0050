@@ -56,6 +56,12 @@
 - 使用者「可不可以自動同步 我有多部手機跟電腦」「還有要支援TOKEN自動同步」：規格在 `docs\同步與更新.md`〈多裝置自動同步〉。每台記 syncBase（雲端文件 updateTime）與 dirty，決策表＋Firestore 前提條件（被搶先就重跑，最多 3 次）；兩邊都改過不自動決定、畫面顯示「選一份」。觸發：登入後、回到前景（滿 1 分鐘）、每 5 分鐘、改動後 5 秒、Android 每日背景更新前。上傳一律帶 FinLab token 與富果金鑰，雲端空的不清本機的。
 - 測試：Rust `cargo test --workspace` 全過；Android Debug 240／Release 183 個 0 失敗、assembleRelease 成功。**還沒跟真的 Firestore 跑過**（只有使用者帳號登得進去），要發版後實機驗。
 
+## 2026-11-30 上午：金鑰同步修正，發佈 0.2.2
+
+- 使用者「API還不是不會同步」。實機證據（這台只看同步紀錄與金鑰長度）：同步本身通了（電腦 08:40 套用手機 08:38 那份、之後每 5 分鐘檢查），但雲端那份沒有金鑰。
+- 根因：先貼金鑰才登入的裝置第一輪是「套用雲端」，雲端沒金鑰時保留本機的，卻沒標成要上傳，金鑰永遠傳不上去。修法：套用時保留了本機金鑰就標 dirty，同一輪接著上傳（Rust `sync::keeps_local_secrets`、Android `Store.keepsLocalSecrets`），兩邊加測試。
+- 使用者「發0.2.2 現在開始保留3個版本」：`publish-release.ps1 -Publish` 發完把 GitHub 第 4 舊以後的 release 連 tag 刪掉；本機 dist 照舊只留 3 版。
+
 ## 接續交接
 
 1. `cctodo attach "0050 加減碼 Android App"` 看板塊。

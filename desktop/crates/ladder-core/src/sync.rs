@@ -297,6 +297,13 @@ pub fn keep_local_secrets(mut incoming: BackupPayload, local: &BackupPayload) ->
     incoming
 }
 
+/// 套用雲端那份時，這台有、雲端沒有的金鑰會被 [`keep_local_secrets`] 留下來；這時這台跟雲端不一樣，要再上傳一次，
+/// 不然先貼了金鑰才登入的機器（新機器 dirty＝否，第一輪直接套用雲端）永遠不會把金鑰傳上去（2026-11-30 使用者實機：「API還不是不會同步」）。
+pub fn keeps_local_secrets(incoming: &BackupPayload, local: &BackupPayload) -> bool {
+    (incoming.settings.finlab_token.is_empty() && !local.settings.finlab_token.is_empty())
+        || (incoming.settings.fugle_api_key.is_empty() && !local.settings.fugle_api_key.is_empty())
+}
+
 fn is_precondition_failure(status: u32, body: &[u8]) -> bool {
     let code = serde_json::from_slice::<serde_json::Value>(body).ok().and_then(|v| v.pointer("/error/status").and_then(|m| m.as_str()).map(String::from));
     status == 409 || matches!(code.as_deref(), Some("FAILED_PRECONDITION" | "ALREADY_EXISTS" | "ABORTED"))

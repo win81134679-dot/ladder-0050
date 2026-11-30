@@ -331,12 +331,19 @@ impl Fb {
 
     fn apply(&mut self, remote: sync::Remote) -> Res {
         sync::keep_before_sync(&paths::app_dir(), &self.st).map_err(|e| e.to_string())?;
+        let keeps_secrets = sync::keeps_local_secrets(&remote.payload, &self.st);
         save_state(&sync::keep_local_secrets(remote.payload, &self.st))?;
         println!(
             "已套用雲端那份（{}），原本的存在 {}",
             sync::timestamp(remote.updated_at),
             paths::app_dir().join("backup.before-sync.json").display()
         );
+        if keeps_secrets {
+            println!("這台的金鑰雲端沒有，下一輪（ladder sync）會傳上去");
+            self.ss.synced(remote.update_time, Utc::now(), sync::Dir::FromCloud);
+            self.ss.mark_dirty();
+            return self.ss.save(&paths::sync_state()).map_err(|e| e.to_string());
+        }
         self.finish(remote.update_time, sync::Dir::FromCloud)
     }
 }

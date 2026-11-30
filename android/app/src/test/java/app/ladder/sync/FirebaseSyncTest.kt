@@ -361,14 +361,30 @@ class FirebaseSyncTest {
     assertEquals("fake-fugle-1", a.store.settings.value.fugleApiKey)
   }
 
-  @Test fun `套用雲端時雲端的金鑰是空的，保留這台原本的`() {
+  @Test fun `先貼金鑰才登入的新機器：套用雲端、保留這台的金鑰，同一輪接著把金鑰傳上去，另一台拿得到`() {
     val e = env()
     e.store.updateSettings { it.copy(finlabToken = "fake-local-token", fugleApiKey = "fake-local-fugle") }
     e.fb.remote(e.uid, payloadWith(5.0))
-    assertTrue(e.sync.syncNow() is SyncOutcome.Pulled)
+    assertTrue(e.sync.syncNow() is SyncOutcome.Pushed)
     assertEquals(5.0, e.store.opening.value.shares, 0.0)
     assertEquals("fake-local-token", e.store.settings.value.finlabToken)
     assertEquals("fake-local-fugle", e.store.settings.value.fugleApiKey)
+    assertFalse(e.store.sync.value.dirty)
+    val cloud = e.fb.remotePayload(e.uid)
+    assertEquals("fake-local-token", cloud.settings.finlabToken)
+    assertEquals("fake-local-fugle", cloud.settings.fugleApiKey)
+    assertEquals(5.0, cloud.opening.shares, 0.0)
+    assertTrue(e.sync.syncNow() is SyncOutcome.UpToDate)
+  }
+
+  @Test fun `雲端已經有金鑰：套用雲端的、不再上傳`() {
+    val e = env()
+    e.store.updateSettings { it.copy(finlabToken = "fake-local-token", fugleApiKey = "fake-local-fugle") }
+    val p = payloadWith(5.0)
+    e.fb.remote(e.uid, p.copy(settings = p.settings.copy(finlabToken = "fake-cloud-token", fugleApiKey = "fake-cloud-fugle")))
+    assertTrue(e.sync.syncNow() is SyncOutcome.Pulled)
+    assertEquals("fake-cloud-token", e.store.settings.value.finlabToken)
+    assertEquals(0, e.commits().size)
   }
 
   @Test fun `文件有 updateTime 沒有 payload 欄位：說讀不懂，不當成沒有文件去覆蓋`() {

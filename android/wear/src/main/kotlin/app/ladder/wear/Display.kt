@@ -30,10 +30,10 @@ private val OPEN: LocalTime = LocalTime.of(9, 0)
 private val CLOSE: LocalTime = LocalTime.of(13, 30)
 
 /**
- * 今天的收盤從幾點起算「應該要有」：手機每天 17:00 抓 FinLab，抓不到 1 小時後再試，所以留到 18:00。
+ * 今天的收盤從幾點起算「應該要有」：FinLab 約 19:00 後才出當天資料，手機預設 19:30 抓、抓不到 1 小時後再試，所以留到 21:00。
  * 國定假日手錶跟手機一樣不知道，那天傍晚會提醒「沒有更新」。
  */
-private val CLOSE_EXPECTED: LocalTime = LocalTime.of(18, 0)
+private val CLOSE_EXPECTED: LocalTime = LocalTime.of(21, 0)
 private val STALE_AFTER: Duration = Duration.ofMinutes(30)
 private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private val MD_HM: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
@@ -65,7 +65,7 @@ fun isStale(s: WatchSummary, now: Instant): Boolean {
   return asOf.isBefore(latestExpectedClose(local.toLocalDate(), t))
 }
 
-/** 現在應該已經有哪一天的收盤：工作日 18:00 以後是今天，其餘是前一個工作日。 */
+/** 現在應該已經有哪一天的收盤：工作日 21:00 以後是今天，其餘是前一個工作日。 */
 fun latestExpectedClose(today: LocalDate, time: LocalTime): LocalDate {
   if (isWeekday(today) && !time.isBefore(CLOSE_EXPECTED)) return today
   var d = today.minusDays(1)
@@ -79,7 +79,7 @@ private val MARKET_REFRESH: Duration = Duration.ofMinutes(15)
 
 /**
  * Tile 多久後自己重拉一次（省電：手機推新資料時另外會叫醒它）。盤中每 15 分鐘，手機斷線時「沒有更新」才出現得了；
- * 其他時間睡到下一個可能變成沒更新的時點（交易日 09:30、18:00），多留 1 分鐘免得剛好卡在邊界。
+ * 其他時間睡到下一個可能變成沒更新的時點（交易日 09:30、21:00），多留 1 分鐘免得剛好卡在邊界。
  */
 fun tileRefreshAfter(now: Instant): Duration {
   val local = now.atZone(TAIPEI)

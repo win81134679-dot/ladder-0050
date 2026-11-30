@@ -135,17 +135,24 @@ fn price_card(app: &mut App, ui: &mut Ui, p: &Palette, n: &NextStep) {
             });
         });
         ui.add_space(6.0);
-        if schedule::in_session(now) {
+        // 收盤後到 FinLab 晚上出今天那根之前，這行換成今天的收盤價。
+        let want_today = schedule::quote_window(now) && app.bars.last().is_some_and(|b| b.date < now.date());
+        if want_today {
             match &app.quote {
                 Some(q) if q.date == now.date() => {
                     // 到價那天改量成交後的價位：舊價位已經是要成交的那一筆，不能再拿來比。
                     let lv: &NextStep = n.after_due.as_deref().unwrap_or(n);
                     let src = format!("{} {}", q.source.label(), q.time.format("%H:%M"));
+                    let closing = q.kind == PriceKind::Trade && schedule::is_closing(q.time);
                     match q.kind {
+                        PriceKind::Trade if closing => {
+                            widgets::line(ui, num(format!("今天收盤 {}（{}）", fmt::price(q.price), q.source.label()), 14.5, p.on_surface));
+                            widgets::line(ui, num(quote_distance("距今天收盤", q.price, lv), 14.5, p.on_surface));
+                        }
                         PriceKind::Trade | PriceKind::Bid => {
                             let label = if q.kind == PriceKind::Trade { "盤中" } else { "盤中 委買" };
                             widgets::line(ui, num(format!("{label} {}（{src}）", fmt::price(q.price)), 14.5, p.on_surface));
-                            widgets::line(ui, num(intraday_distance(q.price, lv), 14.5, p.on_surface));
+                            widgets::line(ui, num(quote_distance("距盤中價", q.price, lv), 14.5, p.on_surface));
                         }
                         PriceKind::PrevClose => {
                             widgets::line(ui, num(format!("盤中還沒有成交（昨收 {}，{src}）", fmt::price(q.price)), 14.5, p.on_surface));
@@ -153,10 +160,15 @@ fn price_card(app: &mut App, ui: &mut Ui, p: &Palette, n: &NextStep) {
                     }
                 }
                 _ if app.quoting() => {
-                    ui.label(num("盤中現價抓取中…", 14.5, p.on_surface));
+                    ui.label(num(if schedule::in_session(now) { "盤中現價抓取中…" } else { "今天收盤價抓取中…" }, 14.5, p.on_surface));
+                }
+                _ if schedule::in_session(now) => {
+                    ui.label(num(app.quote_error.clone().unwrap_or_else(|| "盤中現價：未設定".into()), 14.5, p.on_surface));
                 }
                 _ => {
-                    ui.label(num(app.quote_error.clone().unwrap_or_else(|| "盤中現價：未設定".into()), 14.5, p.on_surface));
+                    if let Some(e) = &app.quote_error {
+                        ui.label(num(e.clone(), 14.5, p.on_surface));
+                    }
                 }
             }
         }
@@ -173,10 +185,10 @@ fn price_card(app: &mut App, ui: &mut Ui, p: &Palette, n: &NextStep) {
     });
 }
 
-/// 盤中那行的距離：兩個價位各自離盤中價多遠（卡片上的百分比是離收盤，兩個都標出來才不會看成衝突）。
-fn intraday_distance(price: f64, lv: &NextStep) -> String {
+/// 盤中（或收盤後今天收盤）那行的距離：兩個價位各自離這個價多遠（卡片上的百分比是離 FinLab 收盤，兩個都標出來才不會看成衝突）。
+fn quote_distance(label: &str, price: f64, lv: &NextStep) -> String {
     let dist = |level: f64| fmt::signed_pct(level / price - 1.0);
-    format!("距盤中價：加碼價{}{}　減碼價{}{}", fmt::NBSP, dist(lv.add_price), fmt::NBSP, dist(lv.cut_price))
+    format!("{label}：加碼價{}{}　減碼價{}{}", fmt::NBSP, dist(lv.add_price), fmt::NBSP, dist(lv.cut_price))
 }
 
 /// 到價橫幅內文：下個交易日開盤做什麼。括號金額＝顯示的股數×收盤，不是預算。
@@ -429,7 +441,7 @@ mod tests {
     #[test]
     fn intraday_distance_is_labelled_as_from_the_intraday_price() {
         let n = sample_step(76.0, 101.35);
-        assert_eq!(intraday_distance(91.8, &n), "距盤中價：加碼價\u{a0}−17.2%　減碼價\u{a0}+10.4%");
+        assert_eq!(quote_distance("距盤中價", 91.8, &n), "距盤中價：加碼價\u{a0}−17.2%　減碼價\u{a0}+10.4%");
     }
 
     #[test]

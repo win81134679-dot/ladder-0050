@@ -1,4 +1,4 @@
-//! 「現在的部位值多少」用哪個價：盤中有今天的成交價就用盤中價，其他一律用最新收盤。
+//! 「現在的部位值多少」用哪個價：有今天的成交價就用它（盤中價；收盤後到 FinLab 晚上出今天那根之前是今天的收盤價），其他一律用最新收盤。
 //! 只管市值、持股 %、總資產；加碼價、減碼價、到價、建議股數、進場試算、歷史都照收盤（規則看收盤），不經過這裡。
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
@@ -29,17 +29,19 @@ impl Valuation {
     /// 持股環下方、持倉卡標題旁的小字。
     pub fn note(&self) -> String {
         match self.basis {
+            Basis::Intraday { source, time } if schedule::is_closing(time) => format!("依今天收盤 {}（{}）", fmt::price(self.price), source.label()),
             Basis::Intraday { source, time } => format!("依盤中 {}（{} {}）", fmt::price(self.price), source.label(), time.format("%H:%M")),
             Basis::Close { date } => format!("依 {} 收盤", date.format("%m-%d")),
         }
     }
 }
 
-/// 盤中（交易日 09:00～13:30）、報價是今天的、而且真的有成交或委買（`PrevClose` 只是昨收）才用盤中價。
+/// 工作日 09:00 以後、報價是今天的、日 K 還沒有今天那根、而且真的有成交或委買（`PrevClose` 只是昨收）才用它。
 pub fn valuation_price(quote: Option<&Quote>, last_bar: &Bar, now: NaiveDateTime) -> Valuation {
     if let Some(q) = quote
-        && schedule::in_session(now)
+        && schedule::quote_window(now)
         && q.date == now.date()
+        && last_bar.date != now.date()
         && q.kind != PriceKind::PrevClose
         && q.price > 0.0
     {
@@ -97,11 +99,17 @@ mod tests {
     }
 
     #[test]
-    fn after_the_session_the_close_wins_even_with_a_quote_from_today() {
+    fn after_the_close_todays_closing_price_is_used_until_finlab_has_today() {
         let q = quote("2026-11-30", "13:30", PriceKind::Trade);
-        assert!(!valuation_price(Some(&q), &bar(), at("2026-11-30 13:31")).is_intraday());
+        let v = valuation_price(Some(&q), &bar(), at("2026-11-30 17:00"));
+        assert_eq!((v.price, v.is_intraday()), (91.8, true), "不跳回上個交易日的收盤");
+        assert_eq!(v.note(), "依今天收盤 91.80（富果）");
+        let mid = quote("2026-11-30", "13:12", PriceKind::Trade);
+        assert_eq!(valuation_price(Some(&mid), &bar(), at("2026-11-30 17:00")).note(), "依盤中 91.80（富果 13:12）", "只有盤中問到的價就照實寫");
+        let today = Bar { date: d("2026-11-30"), open: 92.0, close: 92.1, raw_close: 92.1 };
+        assert_eq!(valuation_price(Some(&q), &today, at("2026-11-30 20:00")).note(), "依 11-30 收盤", "FinLab 出了今天那根就用它");
+        assert!(!valuation_price(Some(&q), &bar(), at("2026-12-01 08:59")).is_intraday(), "隔天開盤前");
         assert!(!valuation_price(Some(&q), &bar(), at("2026-11-30 08:59")).is_intraday(), "開盤前");
-        assert!(valuation_price(Some(&q), &bar(), at("2026-11-30 09:00")).is_intraday());
         assert!(valuation_price(Some(&q), &bar(), at("2026-11-30 13:30")).is_intraday());
     }
 

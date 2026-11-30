@@ -63,15 +63,25 @@ class WatchSummariesTest {
     assertNull(w.entry)
   }
 
-  @Test fun `報價不是今天的（假日）或收盤後，不算盤中`() {
+  @Test fun `報價不是今天的（假日），不算今天的價`() {
     val holiday = quote.copy(date = LocalDate.parse("2026-11-27"))
     val w = WatchSummaries.build(realPlan(), Rules(), lastBar, holiday, monday1312)
     assertNull(w.live)
     assertNull(w.add.distLive)
     assertEquals("依${nb}11-27${nb}收盤", w.holdings.basisText)
     assertEquals(w.holdings.basisText, w.holdings.basisShort)
-    val evening = WatchSummaries.build(realPlan(), Rules(), lastBar, quote, Instant.parse("2026-11-30T09:00:00Z"))
-    assertNull(evening.live)
+  }
+
+  @Test fun `收盤後 FinLab 還沒出今天那根，手錶用今天的收盤；出了就換回 FinLab`() {
+    val close = quote.copy(price = 92.10, at = Instant.parse("2026-11-30T05:30:00Z"))
+    val evening = Instant.parse("2026-11-30T11:00:00Z")
+    val w = WatchSummaries.build(realPlan(), Rules(), lastBar, close, evening)
+    assertEquals("今天收盤${nb}92.10（富果）", w.live!!.text)
+    assertTrue(w.live!!.closing)
+    assertEquals("依今天收盤${nb}92.10", w.holdings.basisShort)
+    assertEquals("依今天收盤${nb}92.10（富果）", w.holdings.basisText)
+    val withToday = WatchSummaries.build(realPlan(), Rules(), Bar("2026-11-30", 92.0, 92.0, 92.10), close, evening)
+    assertNull(withToday.live)
   }
 
   @Test fun `到價那天：橫幅寫下個交易日開盤買幾股，卡片換成成交後的價位`() {

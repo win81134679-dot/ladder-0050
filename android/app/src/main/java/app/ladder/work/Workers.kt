@@ -20,8 +20,11 @@ class DailyUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
       app.scheduler.cancelRetry()
     }
     app.scheduler.apply(app.store.settings.value)
+    val hasWatch = runCatching { app.watchData.hasWatch() }.getOrDefault(false)
+    // FinLab 還沒出今天那根時，手錶的持股要用今天的收盤價（App 被系統收掉後記憶體裡的價就沒了），所以這裡補問一次。
+    if (hasWatch) app.watch.offerQuote(runCatching { app.quote.fetch() }.getOrNull())
     runCatching { app.watch.push() }
-    runCatching { app.scheduler.applyWatch(app.watchData.hasWatch()) }
+    runCatching { app.scheduler.applyWatch(hasWatch) }
     Result.success()
   }
 }

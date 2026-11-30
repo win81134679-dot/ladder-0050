@@ -53,8 +53,6 @@ import app.ladder.engine.Valuation
 import app.ladder.engine.mark
 import app.ladder.engine.valuationPrice
 import app.ladder.quote.IntradayQuote
-import app.ladder.quote.QuoteKind
-import app.ladder.quote.QuoteSource
 import app.ladder.work.NotificationText
 import java.time.Instant
 import java.time.LocalDate
@@ -178,20 +176,13 @@ private fun PriceCard(model: AppModel, p: Plan, snap: MarketSnapshot, refresh: R
           }
         }
       }
-      quote.quote?.let { q ->
-        val src = if (q.source == QuoteSource.FUGLE) "富果" else "證交所"
-        val kind = when (q.kind) {
-          QuoteKind.TRADE -> ""
-          QuoteKind.BEST_BID -> "最佳買價 "
-          QuoteKind.PREVIOUS_CLOSE -> "昨收 "
-        }
-        val t = q.at.atZone(IntradayQuote.TAIPEI).format(HM)
+      quote.quote?.takeIf { IntradayQuote.isToday(it, snap.bars.last().date, model.clock()) }?.let { q ->
         val lv = step.afterDue ?: step
         val nb = Fmt.NB
         // 標籤與數值黏在一起，折行只會落在兩組之間；兩行分開寫，「距盤中價」跟卡片上的「距收盤」不會搞混。
-        Text("盤中$nb$kind${Fmt.price(q.price)}（$src$nb$t）", style = MaterialTheme.typography.bodyMedium.merge(Tnum))
+        Text(Texts.quoteLine(q), style = MaterialTheme.typography.bodyMedium.merge(Tnum))
         Text(
-          "距盤中價：加碼價$nb${NotificationText.signedPct(lv.addPrice / q.price - 1)}　減碼價$nb${NotificationText.signedPct(lv.cutPrice / q.price - 1)}",
+          "${Texts.quoteDistLabel(q)}：加碼價$nb${NotificationText.signedPct(lv.addPrice / q.price - 1)}　減碼價$nb${NotificationText.signedPct(lv.cutPrice / q.price - 1)}",
           style = MaterialTheme.typography.bodyMedium.merge(Tnum),
         )
       }

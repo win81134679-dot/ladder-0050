@@ -11,8 +11,6 @@ import app.ladder.engine.mark
 import app.ladder.engine.valuationPrice
 import app.ladder.quote.IntradayQuote
 import app.ladder.quote.Quote
-import app.ladder.quote.QuoteKind
-import app.ladder.quote.QuoteSource
 import app.ladder.ui.Fmt
 import app.ladder.ui.Plan
 import app.ladder.ui.Texts
@@ -38,13 +36,11 @@ import kotlin.math.roundToLong
  */
 object WatchSummaries {
   private val MD: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd")
-  private val HM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
   private const val NB = Fmt.NB
 
   fun build(p: Plan, rules: Rules, lastBar: Bar, quote: Quote?, now: Instant): WatchSummary {
     val step = p.step
-    val today = now.atZone(IntradayQuote.TAIPEI).toLocalDate()
-    val q = quote?.takeIf { it.date == today && IntradayQuote.inMarketWindow(now) }
+    val q = quote?.takeIf { IntradayQuote.isToday(it, lastBar.date, now) }
     val levels = step.afterDue ?: step
     val afterFill = step.afterDue != null
     return WatchSummary(
@@ -63,23 +59,15 @@ object WatchSummaries {
     )
   }
 
-  private fun live(q: Quote): Live {
-    val src = if (q.source == QuoteSource.FUGLE) "富果" else "證交所"
-    val kind = when (q.kind) {
-      QuoteKind.TRADE -> ""
-      QuoteKind.BEST_BID -> "最佳買價 "
-      QuoteKind.PREVIOUS_CLOSE -> "昨收 "
-    }
-    val t = q.at.atZone(IntradayQuote.TAIPEI).format(HM)
-    return Live(q.price, src, q.at.toString(), "盤中$NB$kind${Fmt.price(q.price)}（$src$NB$t）")
-  }
+  private fun live(q: Quote): Live =
+    Live(q.price, Texts.source(q.source), q.at.toString(), Texts.quoteLine(q), closing = Texts.isClosingQuote(q))
 
   private fun holdings(p: Plan, lastBar: Bar, quote: Quote?, now: Instant): Holdings {
     val step = p.step
     val v = valuationPrice(quote, lastBar, now)
     val m = p.holdings()?.let { (sh, cash) -> mark(sh, cash, v.price) } ?: Marked(step.weightNow * step.equity, step.equity, step.weightNow)
-    val short = when (v.basis) {
-      is PriceBasis.Intraday -> "依盤中$NB${Fmt.price(v.price)}"
+    val short = when (val b = v.basis) {
+      is PriceBasis.Intraday -> "依${if (b.closing) "今天收盤" else "盤中"}$NB${Fmt.price(v.price)}"
       is PriceBasis.Close -> Texts.valuationNote(v)
     }
     return Holdings(

@@ -511,9 +511,20 @@ impl App {
         self.bars.last().map(|b| valuation::valuation_price(self.quote.as_ref(), b, self.now()))
     }
 
+    /// 收盤後不用再問：FinLab 已經有今天那根，或今天收盤後（13:32 以後）已經問到價（假日問到的是上個交易日，也算）。
+    pub fn closing_done(&self) -> bool {
+        let now = self.now();
+        if self.bars.last().is_some_and(|b| b.date >= now.date()) {
+            return true;
+        }
+        let after = now.date().and_time(chrono::NaiveTime::from_hms_opt(schedule::AFTER_CLOSE.0, schedule::AFTER_CLOSE.1, 0).unwrap_or_default());
+        self.quote.is_some() && self.quote_error.is_none() && self.quote_task.is_none() && self.quote_asked.is_some_and(|a| a >= after)
+    }
+
     /// `manual`：使用者按了更新；至少隔一分鐘，免得連點打爆對方。
     pub fn ask_quote(&mut self, manual: bool) {
-        if self.quote_task.is_some() || !self.online() || !schedule::in_session(self.now()) {
+        let now = self.now();
+        if self.quote_task.is_some() || !self.online() || !schedule::quote_window(now) || (!schedule::in_session(now) && self.closing_done()) {
             return;
         }
         if manual && self.quote_manual.is_some_and(|t| t.elapsed().as_secs() < schedule::MANUAL_QUOTE_GAP_SECS as u64) {
@@ -1006,10 +1017,11 @@ impl App {
             {
                 self.refresh();
             }
-            if schedule::quote_due(now, self.quote_asked) {
+            let done = self.closing_done();
+            if schedule::quote_due(now, self.quote_asked, done) {
                 self.ask_quote(false);
             }
-            let wake = schedule::quote_wait(now, self.quote_asked).map_or(Duration::from_secs(30), |w| w.clamp(Duration::from_secs(1), Duration::from_secs(30)));
+            let wake = schedule::quote_wait(now, self.quote_asked, done).map_or(Duration::from_secs(30), |w| w.clamp(Duration::from_secs(1), Duration::from_secs(30)));
             self.ctx.request_repaint_after(wake);
         }
         if self.toast.as_ref().is_some_and(|t| Instant::now() >= t.until) {

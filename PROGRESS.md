@@ -76,6 +76,7 @@
 - 發版工具一起編手錶 APK（`dist/<版本>/Wear/`、Release 第 5 個附檔、check_dist 也掃），加 `-Rehearse`。手錶這版不自動更新，用無線偵錯 adb install。
 - 使用者「以後自動發佈 不用我講」：發 0.2.4（含手錶 APK），GitHub 自動清掉 0.2.1。規則寫進 CLAUDE.md〈發佈〉。
 - 使用者「手錶跟手機連線 不獨自連線 主要是耗電問題」：本來就沒連網（standalone=false、沒 INTERNET）；再把 Tile 自己重拉從全天每 15 分鐘改成只有盤中，其他時間只在交易日 09:30、18:00 醒來（`tileRefreshAfter`，:wear 16 個測試）。發 0.2.5。
+- 使用者 2026-11-30「過了13:30收盤後會跳到上個交易日的價格…FinLab要過19:00才會更新資料 在這之前要用富果的收盤價」：兩平台的「今天的價」改成工作日 09:00 起到 FinLab 出今天那根為止都用（`IntradayQuote.isToday`／`schedule::quote_window`），成交時間 ≥13:30 的寫「依今天收盤」；收盤後只問一次（Android 13:35 後、Windows 13:32 後）；手錶加 13:40 格點、每日更新那次補問、`Live.closing`、CLOSE_EXPECTED 18:00→21:00；每日更新預設 17:00→19:30（已存的設定不動）。0.2.5 已發，所以發 0.2.6。
 
 ## 接續交接
 

@@ -451,8 +451,8 @@ impl Default for AppSettings {
         AppSettings {
             finlab_token: String::new(),
             daily_update: true,
-            update_hour: 17,
-            update_minute: 0,
+            update_hour: 19,
+            update_minute: 30,
             notify_due: true,
             notify_daily: false,
             auto_backup: true,

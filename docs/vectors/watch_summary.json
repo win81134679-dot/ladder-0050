@@ -10,7 +10,7 @@
         "close": 92.4,
         "closeText": "92.40",
         "asOfText": "11-26 收盤",
-        "live": { "price": 91.8, "source": "富果", "at": "2026-11-27T05:12:00Z", "text": "盤中 91.80（富果 13:12）" },
+        "live": { "price": 91.8, "source": "富果", "at": "2026-11-27T05:12:00Z", "text": "盤中 91.80（富果 13:12）", "closing": false },
         "holdings": {
           "weight": 0.69, "stockValue": 117990.0, "cash": 53010.0, "equity": 171000.0,
           "weightText": "69%", "equityText": "約 17.1 萬",

@@ -66,12 +66,14 @@ class LiveValuationTest {
     compose.onNodeWithText("總資產${NB}約${NB}13.8${NB}萬").assertExists()
   }
 
-  @Test fun `收盤後首頁用收盤價，小字寫哪天收盤`() {
-    showHome(env(now = Instant.parse("2026-11-30T09:05:00Z")))
-    assertEquals("依${NB}11-27${NB}收盤", tagText("valuation-note"))
-    // 92.40×1000＝92,400；總資產 142,400；持股 64.9%。
-    compose.onNodeWithText("股票${NB}65%｜預備金${NB}35%").assertExists()
-    compose.onNodeWithText("總資產${NB}約${NB}14.2${NB}萬").assertExists()
+  @Test fun `收盤後 FinLab 還沒出今天那根，首頁用富果今天的收盤，不跳回上個交易日`() {
+    val close = Quote(90.0, Instant.parse("2026-11-30T05:30:00Z"), QuoteSource.FUGLE, QuoteKind.TRADE, LocalDate.parse("2026-11-30"))
+    showHome(env(now = Instant.parse("2026-11-30T09:05:00Z"), quote = close))
+    assertEquals("依今天收盤${NB}90.00（富果）", tagText("valuation-note"))
+    // 90.00×1000＝90,000；總資產 140,000；持股 64.3%。
+    compose.onNodeWithText("股票${NB}64%｜預備金${NB}36%").assertExists()
+    compose.onNodeWithText("總資產${NB}約${NB}14.0${NB}萬").assertExists()
+    compose.onNodeWithText("今天收盤${NB}90.00（富果）").assertExists()
   }
 
   @Test fun `盤中沒拿到價時退回收盤`() {
@@ -136,13 +138,21 @@ class LiveValuationTest {
     assertEquals(2, env.quoteCalls)
   }
 
-  @Test fun `盤中時段以外輪詢不打 API`() = runTest {
-    val env = env(now = Instant.parse("2026-11-30T09:05:00Z"))
+  @Test fun `開盤前輪詢不打 API`() = runTest {
+    assertEquals(0, pollCalls(Instant.parse("2026-11-30T00:30:00Z")))
+  }
+
+  @Test fun `收盤後只問一次今天的收盤價（不會再變），不每分鐘打 API`() = runTest {
+    assertEquals(1, pollCalls(Instant.parse("2026-11-30T09:05:00Z")))
+  }
+
+  private fun kotlinx.coroutines.test.TestScope.pollCalls(now: Instant): Int {
+    val env = env(now = now)
     val job = launch { env.model.pollQuote() }
     runCurrent()
     advanceTimeBy(180_000)
     runCurrent()
     job.cancel()
-    assertEquals(0, env.quoteCalls)
+    return env.quoteCalls
   }
 }

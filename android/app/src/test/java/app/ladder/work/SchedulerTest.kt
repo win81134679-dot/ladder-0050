@@ -55,9 +55,9 @@ class SchedulerTest {
     assertEquals(1, pending(Scheduler.preCloseName(1)).size)
   }
 
-  @Test fun `排的時間是台北今天的 13 15、13 20 與 17 00`() {
+  @Test fun `排的時間是台北今天的 13 15、13 20 與 19 30`() {
     Scheduler(wm, clock).apply(AppSettings())
-    assertEquals(Instant.parse("2026-11-30T09:00:00Z"), targetOf(pending(Scheduler.DAILY).single()))
+    assertEquals(Instant.parse("2026-11-30T11:30:00Z"), targetOf(pending(Scheduler.DAILY).single()))
     assertEquals(Instant.parse("2026-11-30T05:15:00Z"), targetOf(pending(Scheduler.preCloseName(0)).single()))
     assertEquals(Instant.parse("2026-11-30T05:20:00Z"), targetOf(pending(Scheduler.preCloseName(1)).single()))
   }
@@ -65,7 +65,7 @@ class SchedulerTest {
   @Test fun `改時間就換掉舊的，關掉就取消`() {
     val s = Scheduler(wm, clock)
     s.apply(AppSettings())
-    s.apply(AppSettings(updateHour = 18, preCloseTimes = listOf("13:10")))
+    s.apply(AppSettings(updateHour = 18, updateMinute = 0, preCloseTimes = listOf("13:10")))
     assertEquals(Instant.parse("2026-11-30T10:00:00Z"), targetOf(pending(Scheduler.DAILY).single()))
     assertEquals(Instant.parse("2026-11-30T05:10:00Z"), targetOf(pending(Scheduler.preCloseName(0)).single()))
     assertEquals(0, pending(Scheduler.preCloseName(1)).size)
@@ -94,15 +94,16 @@ class SchedulerTest {
     assertTrue(Scheduler.nextWeekdayAt(Instant.parse("2026-11-28T02:00:00Z"), LocalTime.of(13, 15)).dayOfWeek == DayOfWeek.MONDAY)
   }
 
-  @Test fun `手錶的盤中格點：09 15 到 13 30 每 15 分鐘，收盤後與週末排到下個工作日`() {
+  @Test fun `手錶的格點：09 15 到 13 30 每 15 分鐘，13 40 推今天收盤，之後與週末排到下個工作日`() {
     fun slot(taipei: String) = Scheduler.nextWatchSlot(java.time.LocalDateTime.parse(taipei).atZone(java.time.ZoneId.of("Asia/Taipei")).toInstant()).toString()
     assertEquals("2026-11-30T09:15+08:00[Asia/Taipei]", slot("2026-11-30T08:00"))
     assertEquals("2026-11-30T09:30+08:00[Asia/Taipei]", slot("2026-11-30T09:15"))
     assertEquals("2026-11-30T13:30+08:00[Asia/Taipei]", slot("2026-11-30T13:29"))
-    assertEquals("2026-12-01T09:15+08:00[Asia/Taipei]", slot("2026-11-30T13:30"))
+    assertEquals("2026-11-30T13:40+08:00[Asia/Taipei]", slot("2026-11-30T13:30"))
+    assertEquals("2026-12-01T09:15+08:00[Asia/Taipei]", slot("2026-11-30T13:40"))
     assertEquals("2026-12-07T09:15+08:00[Asia/Taipei]", slot("2026-12-04T14:00"))
     assertEquals("2026-11-30T09:15+08:00[Asia/Taipei]", slot("2026-11-29T12:00"))
-    assertEquals(18, Scheduler.WATCH_SLOTS.size)
+    assertEquals(19, Scheduler.WATCH_SLOTS.size)
   }
 
   @Test fun `有手錶才排盤中推送、重排不往後推、要網路；沒有手錶就取消`() {

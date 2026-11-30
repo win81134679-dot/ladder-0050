@@ -22,7 +22,7 @@
   `date` 欄與 `0050` 欄（實測每表 0.6 MB、2.4 秒；整檔 18～34 MB）。配額每表計整檔（vip_m 每日 5,000 MB），一天三表約 70 MB，夠用。
   檔是 ZSTD 壓縮的 Arrow IPC（不是 feather 預設的 LZ4），Kotlin 端用 `zstd-jni` 的 Android aar 解。
 - **三張表**：`etl:adj_close`（訊號與指標用，含息還原）、`price:收盤價`／`price:開盤價`（換成今天的真實價位：`adj × 今收／今 adj`，開盤只給歷史模擬的成交價）。
-  日期取三表交集。FinLab 約台北時間 16:00 更新當天資料，每日排程預設 17:00 抓、沒新資料就 1 小時後再試，最多 3 次。
+  日期取三表交集。FinLab 約台北時間 19:00 後才更新當天資料（使用者 2026-11-30 實測），每日排程預設 19:30 抓、沒新資料就 1 小時後再試，最多 3 次。收盤後到 FinLab 出今天那根之前，持倉與首頁用富果（或證交所）的今天收盤價，不跳回上個交易日（0.2.6 起）。
 - **盤中現價**另接富果 `GET https://api.fugle.tw/marketdata/v1.0/stock/intraday/quote/0050`（header `X-API-KEY`，免費方案；429 就退到證交所 `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_0050.tw&json=1`，不用金鑰）。
   只用來顯示「現在價、距加碼／減碼價」與 13:15、13:20 兩次尾盤預警；正式訊號一律用 FinLab 的收盤（跟 TV 版一致，盤中假跌破不算）。FinMind 的即時只限贊助會員，不接。
 - **引擎跟 Python／TradingView 同一份規則**（〈引擎正本〉），用 `docs/vectors/` 逐筆對齊；不在 App 裡最佳化參數（研究結論：不要重調參數）。
@@ -49,7 +49,7 @@ android\                 Kotlin／Compose App（AGP 9、Gradle 9.6，設定沿�
     engine\              純函式：Indicators、Engine（simulate／nextStep／performance，含每月入金、afterDue）、Ledger（期初＋成交簿→持倉）、Tick（ETF 檔位）
     data\                FinLab 簽名網址、Feather 欄讀取器（HTTP Range）、MarketRepo 快取
     store\ backup\ sync\ 設定唯一擁有者、備份檔（下載/0050加減碼）、Firebase REST 同步
-    quote\ work\ update\ 盤中現價（富果→證交所）、WorkManager（17:00 更新、13:15／13:20 尾盤、入金提醒）與通知、GitHub 更新
+    quote\ work\ update\ 盤中現價（富果→證交所）、WorkManager（19:30 更新、13:15／13:20 尾盤、入金提醒）與通知、GitHub 更新
     net\                 白名單 HTTP（每一跳轉址重對白名單）
     ui\                  四頁（Home／Account／History／Settings）、Components、Theme、AppModel（plan()、depositSplit()）
     watch\               首頁→WatchSummary、Data Layer 推送（WatchPublisher、WatchSync），盤中有手錶時 WatchQuoteWorker 每 15 分鐘

@@ -91,8 +91,8 @@ private fun SummaryScreen(view: WatchView.Ready, onOpenPhone: () -> Unit) {
       s.due?.let { d -> item { DueCard(d, spec, onOpenPhone) } }
       item { RingBlock(s) }
       s.entry?.let { e -> item { EntryCard(e, spec, onOpenPhone) } }
-      item { LevelCard(s.add, Tone.ADD, spec, onOpenPhone) }
-      item { LevelCard(s.cut, Tone.CUT, spec, onOpenPhone) }
+      item { LevelCard(s.add, Tone.ADD, s.live?.closing == true, spec, onOpenPhone) }
+      item { LevelCard(s.cut, Tone.CUT, s.live?.closing == true, spec, onOpenPhone) }
       s.guard?.let { g -> item { GuardCard(g, spec, onOpenPhone) } }
       item { Footer(view) }
     }
@@ -178,13 +178,13 @@ private fun TransformingLazyColumnItemScope.EntryCard(e: Entry, spec: Transforma
 }
 
 @Composable
-private fun TransformingLazyColumnItemScope.LevelCard(l: Level, tone: Tone, spec: TransformationSpec, onClick: () -> Unit) {
+private fun TransformingLazyColumnItemScope.LevelCard(l: Level, tone: Tone, closing: Boolean, spec: TransformationSpec, onClick: () -> Unit) {
   val accent = WatchColors.tone(tone)
   WatchCard(spec, onClick) {
     Text(l.title, style = MaterialTheme.typography.labelMedium, color = if (l.blocked) accent.copy(alpha = 0.6f) else accent)
     Text(l.boundText, style = MaterialTheme.typography.titleLarge.merge(Tnum), fontWeight = FontWeight.Bold)
     Text("距收盤$NB${l.distCloseText}", style = MaterialTheme.typography.bodySmall.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    l.distLiveText?.let { Text("距盤中價$NB$it", style = MaterialTheme.typography.bodySmall.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    l.distLiveText?.let { Text("${if (closing) "距今天收盤" else "距盤中價"}$NB$it", style = MaterialTheme.typography.bodySmall.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     Text(l.actionText, style = MaterialTheme.typography.bodyMedium.merge(Tnum))
     l.weightText?.let { Text(it, style = MaterialTheme.typography.labelSmall.merge(Tnum), color = MaterialTheme.colorScheme.onSurfaceVariant) }
   }

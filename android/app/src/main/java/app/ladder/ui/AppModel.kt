@@ -123,19 +123,31 @@ class AppModel(
     refreshQuote()
   }
 
+  /**
+   * 盤中每次都問；收盤後（13:35 以後）到 FinLab 出今天那根之前，問到一次今天的收盤價就停（不會再變；假日問到的是上個交易日，也停）。
+   * 開盤前、週末、日 K 已經有今天這一根時把舊價清掉、不打 API。
+   */
   fun refreshQuote() {
-    if (!IntradayQuote.inMarketWindow(clock())) {
+    val now = clock()
+    val today = now.atZone(IntradayQuote.TAIPEI).toLocalDate()
+    val haveTodayBar = _snapshot.value?.bars?.lastOrNull()?.date == today.toString()
+    if (!IntradayQuote.inQuoteWindow(now) || haveTodayBar) {
       _quote.value = QuoteState()
       return
     }
+    val afterClose = !IntradayQuote.inMarketWindow(now)
+    if (afterClose && closingAsked == today) return
     scope.launch {
       _quote.value = try {
-        QuoteState(quoteSource())
+        QuoteState(quoteSource()).also { if (afterClose && it.quote != null) closingAsked = today }
       } catch (e: Exception) {
         QuoteState(error = "盤中價抓不到")
       }
     }
   }
+
+  /** 收盤後已經問到價的那一天。 */
+  private var closingAsked: LocalDate? = null
 
   /**
    * 前景才跑：呼叫端放在 RESUMED 生命週期裡，離開前景協程就被取消，背景不抓。一進來先抓一次，之後每 [periodMs] 抓一次；

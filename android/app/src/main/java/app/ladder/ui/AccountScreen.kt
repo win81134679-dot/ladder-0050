@@ -235,7 +235,10 @@ private fun PositionCard(pos: Position, valuation: Valuation?) {
         val m = mark(pos.shares, pos.cash, valuation.price)
         val un = pos.unrealizedPnl(valuation.price)
         val unPct = if (pos.costBasis > 0) un / pos.costBasis else 0.0
-        val basisWord = if (valuation.basis is PriceBasis.Intraday) "盤中" else "收盤"
+        val basisWord = when (val b = valuation.basis) {
+          is PriceBasis.Intraday -> if (b.closing) "今天收盤" else "盤中"
+          is PriceBasis.Close -> "收盤"
+        }
         // 帳戶頁一律寫完整數字，「萬」只用在首頁摘要。
         StatRow("市值（$basisWord${Fmt.NB}${Fmt.price(valuation.price)}）", Fmt.money(m.stockValue))
         StatRow("未實現損益", "${Fmt.signedMoney(un)}（${Fmt.pct(unPct, sign = true)}）", valueColor = pnlColor(un))

@@ -19,9 +19,29 @@ object Texts {
   /** 持股環與持倉卡下方那一行：這些數字是用哪個價算的。 */
   fun valuationNote(v: app.ladder.engine.Valuation): String = when (val b = v.basis) {
     is app.ladder.engine.PriceBasis.Intraday ->
-      "依盤中${Fmt.NB}${Fmt.price(v.price)}（${if (b.source == app.ladder.quote.QuoteSource.FUGLE) "富果" else "證交所"}${Fmt.NB}${b.at.atZone(app.ladder.quote.IntradayQuote.TAIPEI).format(HM)}）"
+      if (b.closing) "依今天收盤${Fmt.NB}${Fmt.price(v.price)}（${source(b.source)}）"
+      else "依盤中${Fmt.NB}${Fmt.price(v.price)}（${source(b.source)}${Fmt.NB}${b.at.atZone(app.ladder.quote.IntradayQuote.TAIPEI).format(HM)}）"
     is app.ladder.engine.PriceBasis.Close -> "依${Fmt.NB}${b.date.drop(5)}${Fmt.NB}收盤"
   }
+
+  fun source(s: app.ladder.quote.QuoteSource): String = if (s == app.ladder.quote.QuoteSource.FUGLE) "富果" else "證交所"
+
+  /** 是不是今天收盤後的價（成交在 13:30 以後）；首頁、手錶的現價行與「距…」標籤看它換字。 */
+  fun isClosingQuote(q: app.ladder.quote.Quote): Boolean = q.kind == app.ladder.quote.QuoteKind.TRADE && app.ladder.quote.IntradayQuote.isClosing(q.at)
+
+  /** 現價卡那一行：盤中「盤中 91.80（富果 13:12）」，收盤後「今天收盤 92.10（富果）」。 */
+  fun quoteLine(q: app.ladder.quote.Quote): String {
+    if (isClosingQuote(q)) return "今天收盤${Fmt.NB}${Fmt.price(q.price)}（${source(q.source)}）"
+    val kind = when (q.kind) {
+      app.ladder.quote.QuoteKind.TRADE -> ""
+      app.ladder.quote.QuoteKind.BEST_BID -> "最佳買價 "
+      app.ladder.quote.QuoteKind.PREVIOUS_CLOSE -> "昨收 "
+    }
+    return "盤中${Fmt.NB}$kind${Fmt.price(q.price)}（${source(q.source)}${Fmt.NB}${q.at.atZone(app.ladder.quote.IntradayQuote.TAIPEI).format(HM)}）"
+  }
+
+  /** 「距盤中價」或收盤後的「距今天收盤」。 */
+  fun quoteDistLabel(q: app.ladder.quote.Quote): String = if (isClosingQuote(q)) "距今天收盤" else "距盤中價"
 
   /** 進場卡開記成交表單時表單上方那一行：說清楚送出才會存期初。 */
   fun openingOnSaveNote(o: app.ladder.Opening): String = "送出後期初設成${Fmt.NB}${o.date.drop(5)}、預備金${Fmt.NB}${Fmt.wan(o.cash)}"

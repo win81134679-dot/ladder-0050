@@ -40,10 +40,10 @@ class FreshnessTest {
     assertTrue(isStale(friday, taipei("2026-11-30T09:31:00")))
   }
 
-  @Test fun `收盤後只看資料是不是最新交易日：18 00 起要有今天的`() {
-    val yesterday = summary("2026-11-26T17:05:00", "2026-11-26")
-    assertFalse(isStale(yesterday, taipei("2026-11-27T17:59:00")))
-    assertTrue(isStale(yesterday, taipei("2026-11-27T18:00:00")))
+  @Test fun `收盤後只看資料是不是最新交易日：21 00 起要有今天的`() {
+    val yesterday = summary("2026-11-26T19:35:00", "2026-11-26")
+    assertFalse("FinLab 19:00 後才出資料，傍晚還是昨天的不算沒更新", isStale(yesterday, taipei("2026-11-27T20:59:00")))
+    assertTrue(isStale(yesterday, taipei("2026-11-27T21:00:00")))
     val friday = summary("2026-11-27T17:05:00", "2026-11-27")
     assertFalse("週末看到週五的資料是對的", isStale(friday, taipei("2026-11-29T10:00:00")))
     val thursday = summary("2026-11-26T17:05:00", "2026-11-26")
@@ -52,7 +52,8 @@ class FreshnessTest {
 
   @Test fun `應該要有的收盤日`() {
     assertEquals(LocalDate.parse("2026-11-27"), latestExpectedClose(LocalDate.parse("2026-11-30"), LocalTime.of(10, 0)))
-    assertEquals(LocalDate.parse("2026-11-30"), latestExpectedClose(LocalDate.parse("2026-11-30"), LocalTime.of(18, 0)))
+    assertEquals(LocalDate.parse("2026-11-27"), latestExpectedClose(LocalDate.parse("2026-11-30"), LocalTime.of(20, 59)))
+    assertEquals(LocalDate.parse("2026-11-30"), latestExpectedClose(LocalDate.parse("2026-11-30"), LocalTime.of(21, 0)))
     assertEquals(LocalDate.parse("2026-11-27"), latestExpectedClose(LocalDate.parse("2026-11-29"), LocalTime.of(20, 0)))
   }
 
@@ -78,7 +79,8 @@ class FreshnessTest {
     assertEquals(java.time.Duration.ofMinutes(15), tileRefreshAfter(taipei("2026-12-01T10:00:00")))
     assertEquals(java.time.Duration.ofMinutes(15), tileRefreshAfter(taipei("2026-12-01T09:00:00")))
     assertEquals(java.time.Duration.ofMinutes(91), tileRefreshAfter(taipei("2026-12-01T08:00:00")))
-    assertEquals(java.time.Duration.ofMinutes(241), tileRefreshAfter(taipei("2026-12-01T14:00:00")))
-    assertEquals(java.time.Duration.ofMinutes(62 * 60 + 31), tileRefreshAfter(taipei("2026-12-04T19:00:00")))
+    assertEquals(java.time.Duration.ofMinutes(421), tileRefreshAfter(taipei("2026-12-01T14:00:00")))
+    assertEquals(java.time.Duration.ofMinutes(121), tileRefreshAfter(taipei("2026-12-04T19:00:00")))
+    assertEquals(java.time.Duration.ofMinutes(60 * 60 + 31), tileRefreshAfter(taipei("2026-12-04T21:00:00")))
   }
 }

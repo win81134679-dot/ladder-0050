@@ -116,7 +116,7 @@ fn missing_fields_take_defaults_and_unknown_fields_are_ignored() {
     let p = backup::parse(br#"{"version":1,"rules":{"dropPct":0.05},"account":{"shares":1},"myFills":[],"futureThing":42}"#).unwrap();
     assert_eq!(p.rules.drop_pct, 0.05);
     assert_eq!(p.rules.rise_pct, 0.20);
-    assert_eq!(p.settings.update_hour, 17);
+    assert_eq!((p.settings.update_hour, p.settings.update_minute), (19, 30));
     assert_eq!(p.sim.capital, 50_000.0);
     assert!(p.trades.is_empty() && p.cash_moves.is_empty());
     assert_eq!(backup::parse(b"{}").unwrap(), BackupPayload::default());

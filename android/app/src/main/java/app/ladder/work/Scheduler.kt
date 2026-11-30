@@ -94,8 +94,8 @@ class Scheduler(private val wm: WorkManager, private val clock: () -> Instant = 
     const val MAX_PRECLOSE_SLOTS = 2
     const val WATCH_QUOTE = "watch-quote"
 
-    /** 09:15、09:30…13:30：開盤第一筆成交之後才抓，最後一格接近收盤。 */
-    val WATCH_SLOTS: List<LocalTime> = (0L until 18L).map { LocalTime.of(9, 15).plusMinutes(15 * it) }
+    /** 09:15、09:30…13:30：開盤第一筆成交之後才抓；再加 13:40 一格，推今天的收盤價（FinLab 晚上才出今天那根）。 */
+    val WATCH_SLOTS: List<LocalTime> = (0L until 18L).map { LocalTime.of(9, 15).plusMinutes(15 * it) } + LocalTime.of(13, 40)
 
     fun preCloseName(slot: Int) = "preclose-$slot"
 

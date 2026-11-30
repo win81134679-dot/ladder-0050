@@ -160,7 +160,7 @@ private fun TimeField(title: String, desc: String?, initial: String, onCommit: (
   TextRow(title, desc, text, {
     text = it
     parseTime(it)?.let { (h, m) -> onCommit(h, m) }
-  }, modifier, isError = parseTime(text) == null, keyboard = KeyboardType.Ascii, placeholder = "17:00")
+  }, modifier, isError = parseTime(text) == null, keyboard = KeyboardType.Ascii, placeholder = "19:30")
 }
 
 @Composable
@@ -185,7 +185,7 @@ private fun DataGroup(model: AppModel) {
     TextRow("富果 API 金鑰", "盤中現價用；空白就只用證交所 MIS", st.fugleApiKey, { v -> model.store.updateSettings { it.copy(fugleApiKey = v.trim()) } }, masked = true)
     SwitchRow("每天自動更新", "沒出資料時每小時重試（最多 3 次）", st.dailyUpdate, { v -> model.store.updateSettings { it.copy(dailyUpdate = v) } })
     if (st.dailyUpdate) {
-      TimeField("更新時間", "FinLab 約 16:00 出當天資料", "%02d:%02d".format(st.updateHour, st.updateMinute), { h, m -> model.store.updateSettings { it.copy(updateHour = h, updateMinute = m) } })
+      TimeField("更新時間", "FinLab 約 19:00 後出當天資料", "%02d:%02d".format(st.updateHour, st.updateMinute), { h, m -> model.store.updateSettings { it.copy(updateHour = h, updateMinute = m) } })
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Button(onClick = { model.refresh() }, enabled = refresh != RefreshState.Running && st.finlabToken.isNotBlank()) { Text(if (refresh == RefreshState.Running) "FinLab 更新中…" else "立即更新") }

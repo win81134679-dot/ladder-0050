@@ -44,8 +44,11 @@ class IntradayQuote(
   private val misBase: String = MIS_BASE,
   private val symbol: String = "0050",
 ) {
-  /** 台北時間工作日 09:00～13:35 以外回 null（不打 API）。兩個來源都失敗丟 [IOException]。 */
-  fun fetch(): Quote? = if (inMarketWindow(clock())) fetchAnyTime() else null
+  /**
+   * 台北時間工作日 09:00 以前與週末回 null（不打 API）；收盤後照樣問，拿到的是今天的收盤價（FinLab 晚上才出今天那根）。
+   * 兩個來源都失敗丟 [IOException]。
+   */
+  fun fetch(): Quote? = if (inQuoteWindow(clock())) fetchAnyTime() else null
 
   /** 不看時段：每日排程拿 MIS 的交易日判斷今天是不是假日。 */
   fun fetchAnyTime(): Quote {
@@ -77,6 +80,7 @@ class IntradayQuote(
     val ORIGINS = setOf(FUGLE_BASE, MIS_BASE)
     val TAIPEI: ZoneId = ZoneId.of("Asia/Taipei")
     private val OPEN = LocalTime.of(9, 0)
+    private val CLOSE = LocalTime.of(13, 30)
     private val CLOSE_WINDOW = LocalTime.of(13, 35)
     private val JSON = Json { ignoreUnknownKeys = true }
 
@@ -85,6 +89,25 @@ class IntradayQuote(
       if (t.dayOfWeek == DayOfWeek.SATURDAY || t.dayOfWeek == DayOfWeek.SUNDAY) return false
       val lt = t.toLocalTime()
       return !lt.isBefore(OPEN) && !lt.isAfter(CLOSE_WINDOW)
+    }
+
+    /** 工作日 09:00 以後（含收盤後）：盤中問成交價，收盤後問今天的收盤價。 */
+    fun inQuoteWindow(now: Instant): Boolean {
+      val t = now.atZone(TAIPEI)
+      if (t.dayOfWeek == DayOfWeek.SATURDAY || t.dayOfWeek == DayOfWeek.SUNDAY) return false
+      return !t.toLocalTime().isBefore(OPEN)
+    }
+
+    /** 成交時間在 13:30 以後＝今天的收盤價（不會再變）。 */
+    fun isClosing(at: Instant): Boolean = !at.atZone(TAIPEI).toLocalTime().isBefore(CLOSE)
+
+    /**
+     * 這筆報價能不能當「今天的價」用：今天的、在 [inQuoteWindow] 裡、而且日 K 還沒有今天這一根。
+     * FinLab 約 19:00 後才出今天的收盤，這段時間用富果／證交所的收盤，不跳回上一個交易日。
+     */
+    fun isToday(q: Quote, lastBarDate: String, now: Instant): Boolean {
+      val today = now.atZone(TAIPEI).toLocalDate()
+      return q.date == today && lastBarDate != today.toString() && inQuoteWindow(now)
     }
 
     fun parseFugle(text: String): Quote {

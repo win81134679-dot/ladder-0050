@@ -217,7 +217,7 @@ fn data(app: &mut App, ui: &mut Ui, p: &Palette) -> bool {
     widgets::setting(ui, "每天自動更新", "開著程式時，到了更新時間自動抓；沒出資料時每小時重試（最多 3 次）", |ui| {
         c |= widgets::switch(ui, &mut s.daily_update, true).changed();
     });
-    widgets::setting(ui, "更新時間", "FinLab 約 16:00 出當天資料", |ui| {
+    widgets::setting(ui, "更新時間", "FinLab 約 19:00 後出當天資料", |ui| {
         let mut m = s.update_minute as f64;
         if widgets::stepper(ui, &mut m, 1.0, 5.0, 0.0..=55.0, 0, " 分") {
             s.update_minute = m as i32;

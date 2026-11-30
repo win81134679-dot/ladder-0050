@@ -83,11 +83,13 @@ class IntradayQuoteTest {
     }
   }
 
-  @Test fun `盤中時段以外不打 API`() {
+  @Test fun `開盤前與週末不打 API，收盤後照樣問（拿今天的收盤價）`() {
     FakeServer { Reply(200, mis("91.8000")) }.use { s ->
-      assertNull(quote(s, key = "", now = Instant.parse("2026-11-30T06:00:00Z")).fetch())
+      assertNull(quote(s, key = "", now = Instant.parse("2026-11-30T00:59:00Z")).fetch())
+      assertNull(quote(s, key = "", now = Instant.parse("2026-11-28T06:00:00Z")).fetch())
       assertEquals(0, s.requests.size)
       assertEquals(91.8, quote(s, key = "", now = Instant.parse("2026-11-30T05:15:00Z")).fetch()!!.price, 0.0)
+      assertEquals(91.8, quote(s, key = "", now = Instant.parse("2026-11-30T11:00:00Z")).fetch()!!.price, 0.0)
     }
   }
 

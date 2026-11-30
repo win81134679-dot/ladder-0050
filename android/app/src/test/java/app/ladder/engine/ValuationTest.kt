@@ -4,9 +4,13 @@ import app.ladder.Bar
 import app.ladder.quote.Quote
 import app.ladder.quote.QuoteKind
 import app.ladder.quote.QuoteSource
+import app.ladder.ui.Fmt
+import app.ladder.ui.Texts
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ValuationTest {
@@ -29,10 +33,24 @@ class ValuationTest {
     assertEquals(PriceBasis.Close("2026-11-27"), v.basis)
   }
 
-  @Test fun `收盤後就算還留著盤中價也用收盤`() {
+  @Test fun `收盤後 FinLab 還沒出今天那根，用富果今天的收盤，不跳回上一個交易日`() {
+    val close = Quote(92.10, Instant.parse("2026-11-30T05:30:00Z"), QuoteSource.FUGLE, QuoteKind.TRADE, LocalDate.parse("2026-11-30"))
+    val v = valuationPrice(close, bar, Instant.parse("2026-11-30T11:05:00Z"))
+    assertEquals(92.10, v.price, 0.0)
+    assertTrue((v.basis as PriceBasis.Intraday).closing)
+    assertEquals("依今天收盤${Fmt.NB}92.10（富果）", Texts.valuationNote(v))
+  }
+
+  @Test fun `收盤後手上只有盤中最後問到的價，照實寫盤中幾點`() {
     val v = valuationPrice(quote(), bar, Instant.parse("2026-11-30T09:05:00Z"))
-    assertEquals(PriceBasis.Close("2026-11-27"), v.basis)
-    assertEquals(92.40, v.price, 0.0)
+    assertEquals(91.80, v.price, 0.0)
+    assertFalse((v.basis as PriceBasis.Intraday).closing)
+    assertEquals("依盤中${Fmt.NB}91.80（富果${Fmt.NB}13:12）", Texts.valuationNote(v))
+  }
+
+  @Test fun `隔天開盤前，昨天的富果收盤不算`() {
+    val close = Quote(92.10, Instant.parse("2026-11-30T05:30:00Z"), QuoteSource.FUGLE, QuoteKind.TRADE, LocalDate.parse("2026-11-30"))
+    assertEquals(PriceBasis.Close("2026-11-27"), valuationPrice(close, bar, Instant.parse("2026-12-01T00:30:00Z")).basis)
   }
 
   @Test fun `開盤前用收盤`() {

@@ -31,9 +31,12 @@ data class WatchSummary(
   val entry: Entry?,
 )
 
-/** 盤中價；[text]＝「盤中 91.80（富果 13:12）」。 */
+/**
+ * 今天的價；[text]＝盤中「盤中 91.80（富果 13:12）」，收盤後到 FinLab 出今天那根之前「今天收盤 92.10（富果）」（[closing]＝true，
+ * 手錶的「距盤中價」改寫「距今天收盤」）。[closing] 是 0.2.6 加的，舊版手機不送就是 false。
+ */
 @Serializable
-data class Live(val price: Double, val source: String, val at: String, val text: String)
+data class Live(val price: Double, val source: String, val at: String, val text: String, val closing: Boolean = false)
 
 /**
  * 持股環：[basisText] 跟手機環下那行一樣（「依盤中 91.80（富果 13:12）」／「依 11-27 收盤」），[basisShort] 是手錶用的短版。

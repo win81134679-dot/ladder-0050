@@ -32,7 +32,7 @@
       },
       "now": "2026-11-27T05:20:00Z",
       "tile": { "header": "手機 13:12 更新", "headerTone": null, "addLine": "加碼 76.00 −17.7%", "cutLine": "減碼 101.35 +9.7%" },
-      "complication": { "short": "+6.9%", "long": "加碼 76.00／減碼 101.35", "percent": 69.0 }
+      "complication": { "short": "69%", "long": "加碼 76.00／減碼 101.35", "percent": 69.0 }
     },
     {
       "name": "收盤到加碼價",

@@ -114,12 +114,9 @@ data class TileModel(
   val dashed: Boolean,
   val addLine: String,
   val cutLine: String,
-  /** 「未實現損益 +1.2 萬」；進場試算或舊版手機沒送時 null。[pnlTone] 賺 ADD（紅）、賠 CUT（綠）。 */
+  /** 環下一行「未實現損益 +6.9%」（舊版手機沒送 % 時是金額）；進場試算時 null。[pnlTone] 賺 ADD（紅）、賠 CUT（綠）。 */
   val pnlLine: String? = null,
   val pnlTone: Tone? = null,
-  /** 環中央：有未實現損益 % 就放它（色同 [pnlTone]），否則持股 %。 */
-  val centerText: String = weightText,
-  val centerTone: Tone? = null,
 )
 
 fun tileModel(v: WatchView.Ready): TileModel {
@@ -133,10 +130,8 @@ fun tileModel(v: WatchView.Ready): TileModel {
     dashed = s.holdings.isEntryPlan,
     addLine = "加碼$NB${s.add.priceText}$NB${s.add.distCloseText}",
     cutLine = "減碼$NB${s.cut.priceText}$NB${s.cut.distCloseText}",
-    pnlLine = s.holdings.pnlText,
+    pnlLine = s.holdings.pnlPctText?.let { "未實現損益$NB$it" } ?: s.holdings.pnlText,
     pnlTone = pnlTone(s.holdings.pnl),
-    centerText = s.holdings.pnlPctText ?: s.holdings.weightText,
-    centerTone = s.holdings.pnlPctText?.let { pnlTone(s.holdings.pnl) },
   )
 }
 
@@ -151,7 +146,7 @@ fun complicationTexts(v: WatchView): ComplicationTexts = when (v) {
     ComplicationTexts(
       ready = true,
       title = "0050",
-      short = s.holdings.pnlPctText ?: s.holdings.weightText,
+      short = s.holdings.weightText,
       long = "加碼$NB${s.add.priceText}／減碼$NB${s.cut.priceText}",
       percent = (s.holdings.weight * 100).toFloat().coerceIn(0f, 100f),
       description = "0050 ${s.holdings.pnlPctText?.let { "未實現損益 $it，" } ?: ""}持股 ${s.holdings.weightText}，加碼 ${s.add.priceText}、減碼 ${s.cut.priceText}",

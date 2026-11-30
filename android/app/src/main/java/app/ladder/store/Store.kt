@@ -39,6 +39,12 @@ data class SyncState(
   val uid: String = "",
   val lastSyncAt: String = "",
   val lastDirection: SyncDirection? = null,
+  /** 上次這台同步成功時雲端文件的 updateTime（Firestore 伺服器時間字串）；只在本機，不進備份、不進雲端。 */
+  val syncBase: String = "",
+  /** [syncBase] 是哪個 uid 的文件；換帳號時舊的 base 不能拿來比。 */
+  val baseUid: String = "",
+  /** 上次同步之後，這台的內容有沒有被使用者改過（套用雲端那份不算）。 */
+  val dirty: Boolean = false,
 )
 
 /**
@@ -126,6 +132,14 @@ class Store(
   /** 有 Firebase 的 refresh token＝已用 Google 登入。顯示的 email 看 [sync]。 */
   val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
+  private val changeSeq = java.util.concurrent.atomic.AtomicLong()
+
+  /** 每次使用者改內容加一；同步用它判斷「上傳或套用的期間，使用者又改了沒有」。 */
+  fun changeCount(): Long = changeSeq.get()
+
+  /** 期初、成交、入出金任何一樣有東西：這台不是剛裝好的空機器。 */
+  fun hasUserContent(): Boolean = opening.value != Opening() || trades.value.isNotEmpty() || cashMoves.value.isNotEmpty()
+
   private val _updateCheckedAt = MutableStateFlow(loaded.updateCheckedAt.toInstantOrNull())
   val updateCheckedAt: StateFlow<Instant?> = _updateCheckedAt.asStateFlow()
 
@@ -189,21 +203,13 @@ class Store(
 
   fun removePendingBuy(id: String) = mutate { _pendingBuys.set(it.pendingBuys.filter { b -> b.id != id }) }
 
-  /** 內容不變，只把改動時間推到現在：衝突時選「用這台的」要蓋過雲端較新的那份。 */
-  fun touch() {
-    synchronized(lock) {
-      _contentUpdatedAt.value = now()
-      persist()
-    }
-  }
-
   /**
-   * 要寫出去的那份（備份檔、雲端）。`includeTokenInBackup` 關掉時把 FinLab token 與富果金鑰清空；
-   * Firebase 的 refresh token 本來就不在內容裡。
+   * 要寫出去的那份。匯出檔與自動備份檔在 `includeTokenInBackup` 關掉時把 FinLab token 與富果金鑰清空；
+   * [forCloud] 的（Google 同步）一律帶金鑰。Firebase 的 refresh token 本來就不在內容裡。
    */
-  fun toBackup(exportedAt: Instant = clock()): BackupPayload {
+  fun toBackup(exportedAt: Instant = clock(), forCloud: Boolean = false): BackupPayload {
     val s = settings.value
-    val out = if (s.includeTokenInBackup) s else s.copy(finlabToken = "", fugleApiKey = "")
+    val out = if (s.includeTokenInBackup || forCloud) s else s.copy(finlabToken = "", fugleApiKey = "")
     return BackupPayload(
       exportedAt = exportedAt.toString(),
       settings = out,
@@ -247,6 +253,7 @@ class Store(
       val stamp = contentUpdatedAt.truncatedTo(ChronoUnit.MILLIS)
       val stampChanged = _contentUpdatedAt.value != stamp
       _contentUpdatedAt.value = stamp
+      if (changed && origin != ChangeOrigin.SYNC) markDirty()
       if (changed || stampChanged) persist()
     }
     if (changed) listeners.forEach { it(origin) }
@@ -281,11 +288,27 @@ class Store(
     }
   }
 
-  fun recordSync(direction: SyncDirection, at: Instant = clock()) {
+  /**
+   * 一輪同步把這台跟雲端對齊後呼叫：記下雲端文件的 [base]（updateTime）。[changeCountAtStart] 是這一輪開始時的 [changeCount]，
+   * 期間使用者又改過就維持 dirty，下一輪會再上傳。[moved] 是這一輪有資料搬動時的方向，沒搬就只更新 base。
+   */
+  fun markSynced(uid: String, base: String, changeCountAtStart: Long, moved: SyncDirection?, at: Instant = clock()) {
     synchronized(lock) {
-      _sync.value = _sync.value.copy(lastSyncAt = at.toString(), lastDirection = direction)
+      val s = _sync.value
+      _sync.value = s.copy(
+        syncBase = base,
+        baseUid = uid,
+        dirty = changeSeq.get() != changeCountAtStart,
+        lastSyncAt = if (moved != null) at.toString() else s.lastSyncAt,
+        lastDirection = moved ?: s.lastDirection,
+      )
       persist()
     }
+  }
+
+  private fun markDirty() {
+    changeSeq.incrementAndGet()
+    _sync.value = _sync.value.copy(dirty = true)
   }
 
   fun markUpdateChecked(at: Instant = clock()) {
@@ -304,6 +327,7 @@ class Store(
       changed = snapshot() != before
       if (changed) {
         _contentUpdatedAt.value = now()
+        markDirty()
         persist()
       }
     }

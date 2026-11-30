@@ -27,7 +27,6 @@ import app.ladder.quote.Quote
 import app.ladder.store.Store
 import app.ladder.sync.AutoSync
 import app.ladder.sync.FirebaseSync
-import app.ladder.sync.SyncOutcome
 import app.ladder.update.UpdateChecker
 import app.ladder.update.UpdateResult
 import java.io.IOException
@@ -95,9 +94,10 @@ class AppModel(
   private val _quote = MutableStateFlow(QuoteState())
   val quote: StateFlow<QuoteState> = _quote.asStateFlow()
 
-  /** 設定頁「立即同步」碰到的衝突；自動同步的在 [AutoSync.pendingConflict]。 */
-  private val _manualConflict = MutableStateFlow<SyncOutcome.Conflict?>(null)
-  val manualConflict: StateFlow<SyncOutcome.Conflict?> = _manualConflict.asStateFlow()
+  private val _conflictOpen = MutableStateFlow(false)
+
+  /** 設定頁按了「選一份」：這時才跳比對對話框（衝突本身在 [AutoSync.pendingConflict]，不在背景跳）。 */
+  val conflictOpen: StateFlow<Boolean> = _conflictOpen.asStateFlow()
 
   init {
     scope.launch {
@@ -146,8 +146,8 @@ class AppModel(
     fetchReason(e)
   }
 
-  fun setManualConflict(c: SyncOutcome.Conflict?) {
-    _manualConflict.value = c
+  fun openConflict(open: Boolean) {
+    _conflictOpen.value = open
   }
 
   private fun staleNote(snap: MarketSnapshot): String? {

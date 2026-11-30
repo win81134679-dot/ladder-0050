@@ -125,7 +125,7 @@ class ScreenShotTest {
   private fun syncShot(env: ShotEnv, name: String) {
     compose.setContent { LadderAppTheme(darkTheme = false, dynamicColor = false) { LadderRoot(env.model, initial = Screen.SETTINGS) } }
     compose.waitForIdle()
-    compose.onNodeWithTag("settings-list").performScrollToNode(hasText("同步的是同一份備份檔", substring = true))
+    compose.onNodeWithTag("settings-list").performScrollToNode(hasText("會自動同步同一份資料", substring = true))
     capture(name)
   }
 

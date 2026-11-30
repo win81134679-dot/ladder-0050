@@ -1,5 +1,5 @@
 //! Firebase 同步（REST，不用 SDK）：只用 Google 帳號登入，整份備份 JSON 當一個字串存在
-//! `users/<uid>/state` 的 `payload` 欄，`updatedAt` 決定哪一份比較新。規格在 `docs\同步與更新.md`。
+//! `users/<uid>/ladder/state` 的 `payload` 欄，文件的 `updateTime` 加決策表決定一輪同步做什麼。規格在 `docs\同步與更新.md`。
 //! 本機只存 Firebase 的 refreshToken（DPAPI 加密，只有同一個 Windows 帳號解得開），不進備份、不進 Firestore。
 
 use std::path::Path;
@@ -126,6 +126,10 @@ pub enum SyncError {
     /// Firestore 拒絕（規則沒貼、token 過期…）；附 HTTP 狀態與訊息。
     Firestore(u32, String),
     BadResponse(String),
+    /// 上傳時雲端文件已經被別台改過（前提條件不符）。
+    Precondition,
+    /// 重跑了 `MAX_ATTEMPTS` 次，雲端還是一直被別台改。
+    Contended,
     Backup(BackupError),
     Secret(String),
 }
@@ -140,6 +144,8 @@ impl std::fmt::Display for SyncError {
             SyncError::Auth(code) => write!(f, "Firebase 登入失敗：{code}"),
             SyncError::Firestore(s, m) => write!(f, "Firestore 拒絕（HTTP {s}）：{m}"),
             SyncError::BadResponse(m) => write!(f, "Firebase 回的資料看不懂：{m}"),
+            SyncError::Precondition => write!(f, "雲端剛被別台改過"),
+            SyncError::Contended => write!(f, "雲端一直被別台改動，稍後再試"),
             SyncError::Backup(e) => write!(f, "{e}"),
             SyncError::Secret(e) => write!(f, "登入資料加解密失敗：{e}"),
         }
@@ -249,30 +255,79 @@ pub fn resume(ep: &Endpoints, cfg: &FirebaseConfig, token_file: &Path) -> Result
 }
 
 fn doc_url(ep: &Endpoints, cfg: &FirebaseConfig, uid: &str) -> String {
-    format!("{}/projects/{}/databases/(default)/documents/users/{}/state", ep.firestore, net::urlencode(&cfg.project_id), net::urlencode(uid))
+    format!("{}/projects/{}/databases/(default)/documents/users/{}/ladder/state", ep.firestore, net::urlencode(&cfg.project_id), net::urlencode(uid))
 }
 
 pub fn timestamp(t: DateTime<Utc>) -> String {
     t.to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
-/// 雲端那一份。
+/// 雲端那一份。`update_time` 是 Firestore 伺服器記的文件版本，同步靠它判斷雲端有沒有被別台改過。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Remote {
     pub payload: BackupPayload,
     pub updated_at: DateTime<Utc>,
+    pub update_time: String,
 }
 
-pub fn push(ep: &Endpoints, cfg: &FirebaseConfig, s: &Session, payload: &BackupPayload, updated_at: DateTime<Utc>) -> Result<(), SyncError> {
+/// 上傳的前提條件：雲端文件還是我讀到的那一版才寫。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Precondition {
+    Absent,
+    UpdateTime(String),
+}
+
+/// 給 Firestore 的那一份：一律帶 FinLab token 與富果金鑰，不看 `includeTokenInBackup`（那個只管匯出檔與自動備份檔）。
+pub fn for_sync(state: &BackupPayload, exported_at: &str) -> BackupPayload {
+    let mut p = state.clone();
+    p.version = backup::VERSION;
+    p.exported_at = exported_at.to_string();
+    p
+}
+
+/// 匯入或套用雲端那份時留下這台自己的：對方的金鑰是空的就用這台的（不會被空值清掉）；登入的 Google 帳號（顯示用）一律是這台的。
+pub fn keep_local_secrets(mut incoming: BackupPayload, local: &BackupPayload) -> BackupPayload {
+    if incoming.settings.finlab_token.is_empty() {
+        incoming.settings.finlab_token = local.settings.finlab_token.clone();
+    }
+    if incoming.settings.fugle_api_key.is_empty() {
+        incoming.settings.fugle_api_key = local.settings.fugle_api_key.clone();
+    }
+    incoming.settings.firebase_email = local.settings.firebase_email.clone();
+    incoming
+}
+
+fn is_precondition_failure(status: u32, body: &[u8]) -> bool {
+    let code = serde_json::from_slice::<serde_json::Value>(body).ok().and_then(|v| v.pointer("/error/status").and_then(|m| m.as_str()).map(String::from));
+    status == 409 || matches!(code.as_deref(), Some("FAILED_PRECONDITION" | "ALREADY_EXISTS" | "ABORTED"))
+}
+
+/// 成功時回新的 `updateTime`（PATCH 回的是整份文件）。前提條件不符是 `SyncError::Precondition`。
+pub fn push(
+    ep: &Endpoints,
+    cfg: &FirebaseConfig,
+    s: &Session,
+    payload: &BackupPayload,
+    updated_at: DateTime<Utc>,
+    pre: &Precondition,
+) -> Result<String, SyncError> {
     let text = String::from_utf8(backup::to_json(payload)).expect("JSON 是 UTF-8");
     let body = serde_json::json!({"fields": {"payload": {"stringValue": text}, "updatedAt": {"timestampValue": timestamp(updated_at)}}});
-    let url = format!("{}?updateMask.fieldPaths=payload&updateMask.fieldPaths=updatedAt", doc_url(ep, cfg, &s.local_id));
+    let cond = match pre {
+        Precondition::Absent => "currentDocument.exists=false".to_string(),
+        Precondition::UpdateTime(t) => format!("currentDocument.updateTime={}", net::urlencode(t)),
+    };
+    let url = format!("{}?updateMask.fieldPaths=payload&updateMask.fieldPaths=updatedAt&{cond}", doc_url(ep, cfg, &s.local_id));
     let req = Request::new("PATCH", &url).header("Authorization", &format!("Bearer {}", s.id_token)).body("application/json", serde_json::to_vec(&body).unwrap());
     let resp = net::send(&req)?;
     if resp.status != 200 {
+        if is_precondition_failure(resp.status, &resp.body) {
+            return Err(SyncError::Precondition);
+        }
         return Err(SyncError::Firestore(resp.status, error_code(&resp.body)));
     }
-    Ok(())
+    let v: serde_json::Value = serde_json::from_slice(&resp.body).map_err(|e| SyncError::BadResponse(e.to_string()))?;
+    v.get("updateTime").and_then(|x| x.as_str()).map(String::from).ok_or_else(|| SyncError::BadResponse("寫入回應沒有 updateTime".into()))
 }
 
 /// 雲端還沒有這份文件時回 `None`。
@@ -288,33 +343,139 @@ pub fn pull(ep: &Endpoints, cfg: &FirebaseConfig, s: &Session) -> Result<Option<
     let v: serde_json::Value = serde_json::from_slice(&resp.body).map_err(|e| SyncError::BadResponse(e.to_string()))?;
     let text = v.pointer("/fields/payload/stringValue").and_then(|x| x.as_str()).ok_or_else(|| SyncError::BadResponse("沒有 payload".into()))?;
     let ts = v.pointer("/fields/updatedAt/timestampValue").and_then(|x| x.as_str()).ok_or_else(|| SyncError::BadResponse("沒有 updatedAt".into()))?;
+    let update_time = v.get("updateTime").and_then(|x| x.as_str()).ok_or_else(|| SyncError::BadResponse("沒有 updateTime".into()))?.to_string();
     let updated_at = DateTime::parse_from_rfc3339(ts).map_err(|e| SyncError::BadResponse(e.to_string()))?.with_timezone(&Utc);
     let payload = backup::parse(text.as_bytes()).map_err(SyncError::Backup)?;
-    Ok(Some(Remote { payload, updated_at }))
+    Ok(Some(Remote { payload, updated_at, update_time }))
 }
 
+/// 一輪同步照決策表要做的事。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Decision {
-    /// 雲端沒有，或本機比較新。
+pub enum Plan {
     Upload,
-    /// 雲端比較新。
-    Download,
-    Same,
+    Nothing,
+    /// 套用雲端那份。
+    Apply,
+    /// 兩邊都改過：不自動決定。
+    Conflict,
 }
 
-pub fn decide(local: Option<DateTime<Utc>>, remote: Option<DateTime<Utc>>) -> Decision {
-    match (local, remote) {
-        (_, None) => Decision::Upload,
-        (None, Some(_)) => Decision::Download,
-        (Some(l), Some(r)) if r > l => Decision::Download,
-        (Some(l), Some(r)) if l > r => Decision::Upload,
-        _ => Decision::Same,
+/// 決策表（`docs\同步與更新.md`〈多裝置自動同步〉）：`remote` 是雲端文件的 updateTime（沒有文件是 `None`），`base` 是上次同步成功的那一版。
+pub fn plan(remote: Option<&str>, base: Option<&str>, dirty: bool) -> Plan {
+    match (remote, dirty) {
+        (None, _) => Plan::Upload,
+        (Some(r), true) if base == Some(r) => Plan::Upload,
+        (Some(r), false) if base == Some(r) => Plan::Nothing,
+        (Some(_), false) => Plan::Apply,
+        (Some(_), true) => Plan::Conflict,
     }
 }
 
-/// 備份檔的 `exportedAt` 當本機的更新時間；沒有或看不懂就是 `None`。
-pub fn local_updated(p: &BackupPayload) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(&p.exported_at).ok().map(|t| t.with_timezone(&Utc))
+/// 一輪同步最多重跑幾次（前提條件被別台搶先改掉時）。
+pub const MAX_ATTEMPTS: usize = 3;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Round {
+    /// 沒事做；`base` 是現在雲端的版本。
+    Nothing { base: String },
+    Uploaded { base: String },
+    Applied(Remote),
+    Conflict(Remote),
+}
+
+/// 一輪：GET → 照決策表做；上傳被前提條件擋下就整輪重跑（最多 `MAX_ATTEMPTS` 次），不會蓋掉別台的改動。
+pub fn round(
+    ep: &Endpoints,
+    cfg: &FirebaseConfig,
+    s: &Session,
+    local: &BackupPayload,
+    base: Option<&str>,
+    dirty: bool,
+    now: DateTime<Utc>,
+) -> Result<Round, SyncError> {
+    for _ in 0..MAX_ATTEMPTS {
+        let remote = pull(ep, cfg, s)?;
+        match plan(remote.as_ref().map(|r| r.update_time.as_str()), base, dirty) {
+            Plan::Nothing => return Ok(Round::Nothing { base: remote.map(|r| r.update_time).unwrap_or_default() }),
+            Plan::Apply => return Ok(Round::Applied(remote.expect("Apply 只在雲端有文件時"))),
+            Plan::Conflict => return Ok(Round::Conflict(remote.expect("Conflict 只在雲端有文件時"))),
+            Plan::Upload => {
+                let pre = match &remote {
+                    None => Precondition::Absent,
+                    Some(r) => Precondition::UpdateTime(r.update_time.clone()),
+                };
+                match push(ep, cfg, s, &for_sync(local, &local.exported_at), now, &pre) {
+                    Ok(base) => return Ok(Round::Uploaded { base }),
+                    Err(SyncError::Precondition) => continue,
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+    }
+    Err(SyncError::Contended)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Dir {
+    ToCloud,
+    FromCloud,
+    NoChange,
+}
+
+impl Dir {
+    pub fn label(self) -> &'static str {
+        match self {
+            Dir::ToCloud => "這台→雲端",
+            Dir::FromCloud => "雲端→這台",
+            Dir::NoChange => "沒有變動",
+        }
+    }
+}
+
+/// 這台的同步記錄（不進備份、不進 Firestore）：`sync-state.json`，GUI 與 ladder.exe 共用。
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SyncState {
+    /// 上次這台同步成功時雲端文件的 updateTime；沒同步過是 `None`。
+    pub base: Option<String>,
+    /// 上次同步之後使用者有沒有改過內容；`None`＝還沒記過，看有沒有帳戶資料（`initial_dirty`）。
+    pub dirty: Option<bool>,
+    /// 上次同步的時間（RFC 3339）與方向。
+    pub last_at: Option<String>,
+    pub last_dir: Option<Dir>,
+}
+
+/// 新機器（沒期初、沒成交、沒入金出金）不算改過；已經用過、後來才登入的機器算改過。
+pub fn initial_dirty(p: &BackupPayload) -> bool {
+    p.opening.shares > 0.0 || p.opening.cash > 0.0 || !p.trades.is_empty() || !p.cash_moves.is_empty()
+}
+
+impl SyncState {
+    pub fn load(path: &Path) -> SyncState {
+        std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    }
+
+    pub fn save(&self, path: &Path) -> Result<(), BackupError> {
+        backup::write_atomic(path, &serde_json::to_vec_pretty(self).expect("SyncState 一定序列化得出來"))
+    }
+
+    pub fn is_dirty(&self, p: &BackupPayload) -> bool {
+        self.dirty.unwrap_or_else(|| initial_dirty(p))
+    }
+
+    pub fn mark_dirty(&mut self) {
+        self.dirty = Some(true);
+    }
+
+    /// 做完一輪：記下雲端版本（空字串＝沒有新資訊，沿用舊的）、清掉 dirty。
+    pub fn synced(&mut self, base: String, at: DateTime<Utc>, dir: Dir) {
+        if !base.is_empty() {
+            self.base = Some(base);
+        }
+        self.dirty = Some(false);
+        self.last_at = Some(at.to_rfc3339());
+        self.last_dir = Some(dir);
+    }
 }
 
 pub mod secret {

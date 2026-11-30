@@ -43,9 +43,10 @@ class DailyUpdateTest {
     refresh: () -> MarketSnapshot = { snap("2026-11-27", "2026-11-30") },
     plan: (List<Bar>) -> NextStep = { step() },
     tradeDate: LocalDate? = LocalDate.parse("2026-11-30"),
+    syncFirst: () -> Unit = {},
   ): Pair<DailyOutcome, List<String>> {
     val sink = RecordingSink()
-    val out = DailyUpdate({ settings }, refresh, plan, sink, { tradeDate }, { now }).run(attempt)
+    val out = DailyUpdate({ settings }, refresh, plan, sink, { tradeDate }, { now }, syncFirst).run(attempt)
     return out to sink.sent
   }
 
@@ -90,6 +91,30 @@ class DailyUpdateTest {
     val boom = { throw FinLabException("FinLab 簽名網址要求失敗，HTTP 401", 401) }
     assertTrue(run(1, refresh = boom).first is DailyOutcome.RetryLater)
     assertEquals(listOf("failed:FinLab 簽名網址要求失敗，HTTP 401"), run(3, refresh = boom).second)
+  }
+
+  @Test fun `算到價之前先同步一輪：別台記的成交進來之後才算到價`() {
+    val events = mutableListOf<String>()
+    var tradeFromOtherDevice = false
+    val (_, sent) = run(
+      1,
+      syncFirst = {
+        events += "sync"
+        tradeFromOtherDevice = true
+      },
+      plan = {
+        events += "plan"
+        step(due = if (tradeFromOtherDevice) dueFill(Action.ADD, 55_000.0, 721.0) else null)
+      },
+    )
+    assertEquals(listOf("sync", "plan"), events)
+    assertEquals(listOf("due:ADD"), sent)
+  }
+
+  @Test fun `同步丟例外也照常抓資料、發通知`() {
+    val (out, sent) = run(1, syncFirst = { throw IllegalStateException("沒網路") }, plan = { step(due = dueFill(Action.CUT, 1.0, 1.0)) })
+    assertTrue(out is DailyOutcome.Updated)
+    assertEquals(listOf("due:CUT"), sent)
   }
 
   @Test fun `沒填 token 或關掉每天更新就跳過，不抓資料`() {

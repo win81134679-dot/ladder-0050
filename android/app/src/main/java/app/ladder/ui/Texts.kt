@@ -6,7 +6,10 @@ import app.ladder.Guard
 import app.ladder.Side
 import app.ladder.SizeMode
 import app.ladder.TradeKind
+import app.ladder.store.SyncDirection
+import app.ladder.store.SyncState
 import app.ladder.sync.SyncError
+import app.ladder.sync.SyncStatus
 import app.ladder.update.UpdateError
 
 /** 給人看的名稱與說明；正本在 docs/畫面.md。 */
@@ -121,6 +124,37 @@ object Texts {
     is SyncError.Server -> "Firebase 錯誤 ${e.status}（${e.code}）"
     is SyncError.BadRemote -> "雲端那份讀不懂：${e.message}"
     SyncError.NoRemote -> "雲端還沒有資料"
+    SyncError.Contended -> "雲端一直被別台改動"
+  }
+
+  const val SYNC_EXPLAIN = "登入同一個 Google 帳號的手機與電腦會自動同步同一份資料：打開 App、每 5 分鐘、你改了東西之後都會同步。兩台在同步之前都改過時，不會自動蓋掉，會請你選一份。"
+  const val SYNC_SWITCH_NOTE = "打開 App、每 5 分鐘、改了東西之後自動同步；FinLab token 與富果金鑰也會一起同步"
+  const val TOKEN_BACKUP_NOTE = "只管匯出檔與自動備份檔；Google 同步一律會帶金鑰"
+  const val CONFLICT_LINE = "這台跟雲端都改過，選一份"
+
+  /** 設定頁同步狀態列。[error] 為真時畫面用錯誤色。 */
+  class SyncLine(val text: String, val error: Boolean)
+
+  fun syncLine(syncOn: Boolean, state: SyncState, status: SyncStatus, conflict: Boolean, time: (java.time.Instant) -> String): SyncLine {
+    if (conflict) return SyncLine(CONFLICT_LINE, false)
+    if (status is SyncStatus.Failed) {
+      val e = status.error
+      return when (e) {
+        SyncError.SignInRequired, SyncError.Unauthenticated -> SyncLine("請重新用 Google 登入", true)
+        is SyncError.Network, is SyncError.Server, is SyncError.PermissionDenied, is SyncError.BadRemote, SyncError.NoRemote, SyncError.Contended ->
+          SyncLine("自動同步失敗：${syncError(e)}，會再試", true)
+        else -> SyncLine(syncError(e), true)
+      }
+    }
+    if (!syncOn) return SyncLine("同步已關閉", false)
+    val last = state.lastSyncAt.takeIf { it.isNotEmpty() }?.let { runCatching { java.time.Instant.parse(it) }.getOrNull() }
+      ?: return SyncLine("自動同步中，還沒搬過資料", false)
+    val dir = when (state.lastDirection) {
+      SyncDirection.UP -> "（這台→雲端）"
+      SyncDirection.DOWN -> "（雲端→這台）"
+      null -> ""
+    }
+    return SyncLine("自動同步中，上次 ${time(last)}$dir", false)
   }
 
   fun updateError(e: UpdateError): String = when (e) {

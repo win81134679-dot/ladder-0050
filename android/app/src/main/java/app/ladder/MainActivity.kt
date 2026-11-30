@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import app.ladder.ui.LadderAppTheme
 import app.ladder.ui.LadderRoot
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -29,6 +30,13 @@ class MainActivity : ComponentActivity() {
 
   override fun onResume() {
     super.onResume()
-    (application as LadderApp).uiModel.refreshQuote()
+    val app = application as LadderApp
+    app.uiModel.refreshQuote()
+    app.appScope.launch { app.autoSync.onForeground() }
+  }
+
+  override fun onPause() {
+    (application as LadderApp).autoSync.onBackground()
+    super.onPause()
   }
 }

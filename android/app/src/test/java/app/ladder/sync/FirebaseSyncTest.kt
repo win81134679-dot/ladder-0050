@@ -9,6 +9,7 @@ import app.ladder.backup.LocalFileBackup
 import app.ladder.net.Http
 import app.ladder.store.Store
 import app.ladder.store.SyncDirection
+import app.ladder.testing.FakeFirebase
 import app.ladder.testing.FakeServer
 import app.ladder.testing.MutableClock
 import app.ladder.testing.Recorded
@@ -39,73 +40,6 @@ import org.junit.rules.TemporaryFolder
 class FirebaseSyncTest {
   @get:Rule val tmp = TemporaryFolder()
 
-  /** 夠像 Firebase 的假後端：Google 登入換帳號、refresh token、一份 Firestore 文件。Google 的 ID token 假裝是 `google-id-<email>`。 */
-  private class FakeFirebase {
-    val users = ConcurrentHashMap<String, String>()
-    val docs = ConcurrentHashMap<String, JsonObject>()
-    var firestoreStatus: Int? = null
-    var unauthorizedOnce = false
-    var idpError: String? = null
-    var refreshReply: Reply? = null
-    private var n = 0
-
-    fun handle(r: Recorded): Reply {
-      val path = r.path.substringBefore('?')
-      return when {
-        path.endsWith("accounts:signInWithIdp") -> {
-          idpError?.let { return authError(it) }
-          val b = Json.parseToJsonElement(r.body).jsonObject
-          val post = b.str("postBody")
-          val token = URLDecoder.decode(post.substringAfter("id_token=").substringBefore('&'), "UTF-8")
-          if (!post.endsWith("providerId=google.com") || !token.startsWith("google-id-")) return authError("INVALID_IDP_RESPONSE : bad token")
-          val email = token.removePrefix("google-id-")
-          val uid = users.getOrPut(email) { "uid-${++n}" }
-          Reply(200, """{"localId":"$uid","email":"$email","idToken":"id-$uid-${++n}","refreshToken":"refresh-$uid","expiresIn":"3600","isNewUser":false}""")
-        }
-        path == "/v1/token" -> refreshReply ?: run {
-          val rt = URLDecoder.decode(r.body.substringAfter("refresh_token="), "UTF-8")
-          val uid = rt.removePrefix("refresh-")
-          if (!rt.startsWith("refresh-")) authError("INVALID_REFRESH_TOKEN")
-          else Reply(200, """{"user_id":"$uid","id_token":"id-$uid-${++n}","refresh_token":"refresh-$uid","expires_in":"3600"}""")
-        }
-        else -> firestore(r, path)
-      }
-    }
-
-    private fun firestore(r: Recorded, path: String): Reply {
-      firestoreStatus?.let { return Reply(it, """{"error":{"code":$it,"message":"Missing or insufficient permissions.","status":"PERMISSION_DENIED"}}""") }
-      if (unauthorizedOnce) {
-        unauthorizedOnce = false
-        return Reply(401, """{"error":{"code":401,"status":"UNAUTHENTICATED"}}""")
-      }
-      if (r.headers["authorization"]?.startsWith("Bearer id-") != true) return Reply(401, """{"error":{"code":401}}""")
-      return if (r.method == "POST" && path.endsWith("documents:commit")) {
-        val w = Json.parseToJsonElement(r.body).jsonObject["writes"]!!.jsonArray.single().jsonObject
-        val doc = w["update"]!!.jsonObject
-        docs[doc.str("name")] = doc
-        Reply(200, """{"writeResults":[{}],"commitTime":"2026-11-30T09:00:00Z"}""")
-      } else if (r.method == "GET") {
-        val name = path.removePrefix("/v1/")
-        docs[name]?.let { Reply(200, it.toString()) } ?: Reply(404, """{"error":{"code":404,"status":"NOT_FOUND"}}""")
-      } else {
-        Reply(400, "{}")
-      }
-    }
-
-    fun authError(code: String) = Reply(400, """{"error":{"code":400,"message":"$code","errors":[{"message":"$code"}]}}""")
-
-    fun remote(uid: String, payload: BackupPayload, at: Instant) {
-      val name = "projects/proj-x/databases/(default)/documents/users/$uid/state"
-      docs[name] = buildJsonObject {
-        put("name", name)
-        putJsonObject("fields") {
-          putJsonObject("payload") { put("stringValue", BackupCodec.encode(payload)) }
-          putJsonObject("updatedAt") { put("timestampValue", at.toString()) }
-        }
-      }
-    }
-  }
-
   private val servers = mutableListOf<FakeServer>()
 
   @After fun stop() = servers.forEach { it.close() }
@@ -114,7 +48,7 @@ class FirebaseSyncTest {
     val uid: String get() = store.sync.value.uid
   }
 
-  private fun env(fb: FakeFirebase = FakeFirebase(), signedIn: Boolean = true): Env {
+  private fun env(fb: FakeFirebase = FakeFirebase(), signedIn: Boolean = true, email: String = "me@example.com"): Env {
     val server = FakeServer(fb::handle).also { servers += it }
     val clock = MutableClock()
     val store = newStore(tmp.newFolder(), clock)
@@ -122,7 +56,7 @@ class FirebaseSyncTest {
     val files = LocalFileBackup(DirectoryFolder(tmp.newFolder()))
     val ep = FirebaseEndpoints(server.origin, server.origin, server.origin)
     val sync = FirebaseSync(store, files, Http(setOf(server.origin)), ep, defaultProjectId = "proj-x", defaultApiKey = "key-x", clock = clock)
-    if (signedIn) sync.signInWithGoogleIdToken(GOOGLE_TOKEN)
+    if (signedIn) sync.signInWithGoogleIdToken("google-id-$email")
     return Env(store, sync, fb, server, files, clock)
   }
 
@@ -153,13 +87,6 @@ class FirebaseSyncTest {
     assertTrue(e.sync.isConfigured())
   }
 
-  @Test fun `登入不算內容改動：改動時間不動，空白新手機登入後不會比雲端新`() {
-    val e = env(signedIn = false)
-    val before = e.store.contentUpdatedAt.value
-    e.sync.signInWithGoogleIdToken(GOOGLE_TOKEN)
-    assertEquals(before, e.store.contentUpdatedAt.value)
-  }
-
   @Test fun `Firebase 拒絕 Google 憑證或沒開 Google 供應商，回帶代碼的 AccountRefused，且沒有登入`() {
     val fb = FakeFirebase()
     val e = env(fb, signedIn = false)
@@ -178,77 +105,277 @@ class FirebaseSyncTest {
     assertEquals("other@example.com", e.store.sync.value.email)
   }
 
-  @Test fun `上傳的文件位置、欄位、updateMask、授權照規格`() {
+  private fun Env.commits() = server.requests.filter { it.path.endsWith("documents:commit") }
+
+  private fun Env.gets() = server.requests.count { it.method == "GET" }
+
+  private fun write(r: Recorded) = Json.parseToJsonElement(r.body).jsonObject["writes"]!!.jsonArray.single().jsonObject
+
+  private fun Env.precondition(i: Int) = write(commits()[i])["currentDocument"]!!.jsonObject
+
+  private fun payloadWith(shares: Double) = BackupPayload(opening = Opening(shares = shares))
+
+  /** 用過的機器：已經有期初。第一輪同步把 base 建起來（雲端沒有文件，上傳）。 */
+  private fun usedAndSynced(fb: FakeFirebase = FakeFirebase(), shares: Double = 10.0): Env {
+    val e = env(fb)
+    e.store.setOpening(Opening(shares = shares))
+    assertTrue(e.sync.syncNow() is SyncOutcome.Pushed)
+    return e
+  }
+
+  @Test fun `假伺服器照真的 Firestore：奇數段路徑是集合，GET 回空物件、寫入回 400`() {
+    val e = env()
+    val http = Http(setOf(e.server.origin))
+    val auth = mapOf("Authorization" to "Bearer id-x", "Content-Type" to "application/json")
+    val collection = "${e.server.origin}/v1/projects/proj-x/databases/(default)/documents/users/${e.uid}/state"
+    assertEquals("{}", http.send("GET", collection, auth, null).text)
+    val body = """{"writes":[{"update":{"name":"projects/proj-x/databases/(default)/documents/users/${e.uid}/state","fields":{}}}]}"""
+    val r = http.send("POST", "${e.server.origin}/v1/projects/proj-x/databases/(default)/documents:commit", auth, body.toByteArray())
+    assertEquals(400, r.status)
+    assertTrue(r.text.contains("INVALID_ARGUMENT"))
+  }
+
+  @Test fun `決策表 1：雲端沒有文件就上傳，文件在 users uid ladder state，帶 exists=false 前提條件`() {
     val e = env()
     e.store.setOpening(Opening(shares = 123.0))
-    val out = e.sync.push()
+    val out = e.sync.syncNow() as SyncOutcome.Pushed
 
-    val commit = e.server.requests.single { it.path.endsWith("documents:commit") }
+    val commit = e.commits().single()
     assertEquals("POST", commit.method)
     assertTrue(commit.headers["authorization"]!!.startsWith("Bearer id-"))
-    val w = Json.parseToJsonElement(commit.body).jsonObject["writes"]!!.jsonArray.single().jsonObject
-    assertEquals("projects/proj-x/databases/(default)/documents/users/${e.uid}/state", w["update"]!!.jsonObject.str("name"))
+    val w = write(commit)
+    assertEquals("projects/proj-x/databases/(default)/documents/users/${e.uid}/ladder/state", w["update"]!!.jsonObject.str("name"))
     assertEquals(listOf("payload", "updatedAt"), w["updateMask"]!!.jsonObject["fieldPaths"]!!.jsonArray.map { it.jsonPrimitive.content })
+    assertEquals("false", w["currentDocument"]!!.jsonObject.str("exists"))
     val fields = w["update"]!!.jsonObject["fields"]!!.jsonObject
-    val sent = BackupCodec.decode(fields["payload"]!!.jsonObject.str("stringValue"))
-    assertEquals(123.0, sent.opening.shares, 0.0)
+    assertEquals(123.0, BackupCodec.decode(fields["payload"]!!.jsonObject.str("stringValue")).opening.shares, 0.0)
     assertEquals(e.store.contentUpdatedAt.value.toString(), fields["updatedAt"]!!.jsonObject.str("timestampValue"))
     assertEquals(SyncOutcome.Pushed(e.store.contentUpdatedAt.value), out)
-    assertEquals(SyncDirection.UP, e.store.sync.value.lastDirection)
+
+    val s = e.store.sync.value
+    assertEquals("base 記的是 Firestore 回的 updateTime", e.fb.updateTimeOf(e.uid).toString(), s.syncBase)
+    assertEquals(e.uid, s.baseUid)
+    assertFalse(s.dirty)
+    assertEquals(SyncDirection.UP, s.lastDirection)
   }
 
-  @Test fun `立即同步：雲端沒有就上傳、一樣新就不動、這台較新就上傳`() {
+  @Test fun `決策表 1：新裝的空機器、雲端沒有文件，也是上傳`() {
     val e = env()
-    e.store.setOpening(Opening(shares = 1.0))
     assertTrue(e.sync.syncNow() is SyncOutcome.Pushed)
+    assertEquals(1, e.commits().size)
+  }
+
+  @Test fun `決策表 2：updateTime 跟 base 相同、這台沒改，什麼都不做`() {
+    val e = usedAndSynced()
     assertEquals(SyncOutcome.UpToDate, e.sync.syncNow())
+    assertEquals("只有第一輪上傳", 1, e.commits().size)
+    assertEquals(2, e.gets())
+  }
+
+  @Test fun `決策表 3：updateTime 相同、這台改過，上傳並帶剛讀到的 updateTime 當前提條件`() {
+    val e = usedAndSynced()
+    val t1 = e.fb.updateTimeOf(e.uid)
     e.clock.advance(60)
     e.store.setOpening(Opening(shares = 2.0))
+    assertTrue(e.store.sync.value.dirty)
+
     assertTrue(e.sync.syncNow() is SyncOutcome.Pushed)
-    assertEquals(2, e.server.count("/v1/projects/proj-x/databases/(default)/documents:commit"))
+    assertEquals(t1.toString(), e.precondition(1).str("updateTime"))
+    assertEquals(2.0, e.fb.remotePayload(e.uid).opening.shares, 0.0)
+    assertEquals(e.fb.updateTimeOf(e.uid).toString(), e.store.sync.value.syncBase)
+    assertFalse(e.store.sync.value.dirty)
+    assertEquals(SyncOutcome.UpToDate, e.sync.syncNow())
   }
 
-  @Test fun `雲端較新回衝突；選雲端就先存 before-sync 再套用`() {
+  @Test fun `決策表 4：updateTime 不同、這台沒改，套用雲端並先存 before-sync；套用不算改，之後不會又傳回去`() {
+    val e = usedAndSynced(shares = 1.0)
+    val t2 = e.fb.remote(e.uid, payloadWith(50.0))
+
+    assertEquals(SyncOutcome.Pulled(Instant.parse("2026-11-30T08:00:00Z")), e.sync.syncNow())
+    assertEquals(50.0, e.store.opening.value.shares, 0.0)
+    assertEquals(1.0, e.files.read(BackupSlot.BEFORE_SYNC)!!.opening.shares, 0.0)
+    assertEquals(t2.toString(), e.store.sync.value.syncBase)
+    assertFalse("套用雲端那份不算改", e.store.sync.value.dirty)
+    assertEquals(SyncDirection.DOWN, e.store.sync.value.lastDirection)
+    assertEquals(SyncOutcome.UpToDate, e.sync.syncNow())
+    assertEquals(1, e.commits().size)
+  }
+
+  @Test fun `決策表 4：從沒同步過的空機器（沒期初、沒成交、沒入金出金）第一輪直接套用雲端`() {
     val e = env()
+    e.fb.remote(e.uid, payloadWith(50.0))
+    assertTrue(e.sync.syncNow() is SyncOutcome.Pulled)
+    assertEquals(50.0, e.store.opening.value.shares, 0.0)
+    assertEquals(0, e.commits().size)
+    assertFalse(e.store.sync.value.dirty)
+  }
+
+  @Test fun `決策表 5：兩邊都改過，不自動決定：不上傳、不套用，回待選`() {
+    val e = usedAndSynced()
     e.store.setOpening(Opening(shares = 1.0))
-    val remoteAt = e.store.contentUpdatedAt.value.plusSeconds(3600)
-    e.fb.remote(e.uid, BackupPayload(opening = Opening(shares = 50.0)), remoteAt)
+    val t2 = e.fb.remote(e.uid, payloadWith(50.0))
 
     val c = e.sync.syncNow() as SyncOutcome.Conflict
     assertEquals(50.0, c.remote.opening.shares, 0.0)
     assertEquals(1.0, c.local.opening.shares, 0.0)
-    assertEquals("衝突時不上傳", 0, e.server.count("/v1/projects/proj-x/databases/(default)/documents:commit"))
+    assertEquals(t2, c.remoteUpdateTime)
+    assertEquals("衝突時不上傳", 1, e.commits().size)
+    assertEquals(1.0, e.store.opening.value.shares, 0.0)
+    assertEquals(50.0, e.fb.remotePayload(e.uid).opening.shares, 0.0)
+    assertTrue(e.store.sync.value.dirty)
+  }
 
-    assertEquals(SyncOutcome.Pulled(remoteAt), e.sync.resolve(c, keepRemote = true))
+  @Test fun `決策表 5：用過才登入的機器（沒有 base、有期初），雲端也有資料，走兩邊都改過`() {
+    val e = env(signedIn = false)
+    e.store.setOpening(Opening(shares = 1.0))
+    e.sync.signInWithGoogleIdToken(GOOGLE_TOKEN)
+    e.fb.remote(e.uid, payloadWith(50.0))
+    assertTrue(e.sync.syncNow() is SyncOutcome.Conflict)
+    assertEquals(0, e.commits().size)
+  }
+
+  @Test fun `選雲端：先存 before-sync 再套用，base 換成雲端的 updateTime，dirty 清掉`() {
+    val e = usedAndSynced()
+    e.store.setOpening(Opening(shares = 1.0))
+    val t2 = e.fb.remote(e.uid, payloadWith(50.0))
+    val c = e.sync.syncNow() as SyncOutcome.Conflict
+
+    assertTrue(e.sync.resolve(c, keepRemote = true) is SyncOutcome.Pulled)
     assertEquals(50.0, e.store.opening.value.shares, 0.0)
     assertEquals(1.0, e.files.read(BackupSlot.BEFORE_SYNC)!!.opening.shares, 0.0)
-    assertEquals(remoteAt, e.store.contentUpdatedAt.value)
+    assertEquals(t2.toString(), e.store.sync.value.syncBase)
+    assertFalse(e.store.sync.value.dirty)
     assertEquals(SyncOutcome.UpToDate, e.sync.syncNow())
   }
 
-  @Test fun `衝突時選這台，上傳的時間比雲端新，另一台不會再蓋回來`() {
-    val e = env()
+  @Test fun `選這台：帶看到的雲端 updateTime 當前提條件上傳，雲端變成這台的`() {
+    val e = usedAndSynced()
     e.store.setOpening(Opening(shares = 1.0))
-    val remoteAt = e.store.contentUpdatedAt.value.plusSeconds(3600)
-    e.fb.remote(e.uid, BackupPayload(opening = Opening(shares = 50.0)), remoteAt)
+    val t2 = e.fb.remote(e.uid, payloadWith(50.0))
     val c = e.sync.syncNow() as SyncOutcome.Conflict
-    e.clock.advance(7200)
 
-    val out = e.sync.resolve(c, keepRemote = false) as SyncOutcome.Pushed
-    assertTrue(out.updatedAt > remoteAt)
-    assertEquals(1.0, e.sync.pull()!!.payload.opening.shares, 0.0)
+    assertTrue(e.sync.resolve(c, keepRemote = false) is SyncOutcome.Pushed)
+    assertEquals(t2.toString(), e.precondition(1).str("updateTime"))
+    assertEquals(1.0, e.fb.remotePayload(e.uid).opening.shares, 0.0)
+    assertFalse(e.store.sync.value.dirty)
+    assertEquals(SyncOutcome.UpToDate, e.sync.syncNow())
   }
 
-  @Test fun `啟動時雲端較新自動套用，這台較新自動上傳`() {
-    val e = env()
-    val remoteAt = Instant.parse("2030-01-01T00:00:00Z")
-    e.fb.remote(e.uid, BackupPayload(opening = Opening(shares = 8.0)), remoteAt)
-    assertEquals(SyncOutcome.Pulled(remoteAt), e.sync.startupSync())
-    assertEquals(8.0, e.store.opening.value.shares, 0.0)
+  @Test fun `選這台時雲端又被改了：前提條件失敗，不蓋掉，重跑一輪回新的待選`() {
+    val e = usedAndSynced()
+    e.store.setOpening(Opening(shares = 1.0))
+    e.fb.remote(e.uid, payloadWith(50.0))
+    val c = e.sync.syncNow() as SyncOutcome.Conflict
+    val t3 = e.fb.remote(e.uid, payloadWith(77.0))
 
-    e.fb.remote(e.uid, BackupPayload(opening = Opening(shares = 9.0)), Instant.parse("2020-01-01T00:00:00Z"))
-    e.store.setOpening(Opening(shares = 10.0))
-    assertTrue(e.sync.startupSync() is SyncOutcome.Pushed)
+    val again = e.sync.resolve(c, keepRemote = false) as SyncOutcome.Conflict
+    assertEquals(t3, again.remoteUpdateTime)
+    assertEquals(77.0, e.fb.remotePayload(e.uid).opening.shares, 0.0)
+  }
+
+  @Test fun `前提條件衝突：上傳時別台剛寫過就重跑一輪，不互相蓋掉`() {
+    val e = usedAndSynced()
+    e.store.setOpening(Opening(shares = 2.0))
+    e.fb.beforeNextCommit = { e.fb.remote(e.uid, payloadWith(50.0)) }
+
+    assertTrue("重跑後兩邊都改過", e.sync.syncNow() is SyncOutcome.Conflict)
+    assertEquals("第一輪上傳＋被拒的那次", 2, e.commits().size)
+    assertEquals("第一輪 GET 一次、這一輪 GET 兩次（被拒後重跑）", 3, e.gets())
+    assertEquals(50.0, e.fb.remotePayload(e.uid).opening.shares, 0.0)
+    assertTrue(e.store.sync.value.dirty)
+  }
+
+  @Test fun `前提條件衝突：兩台同時第一次上傳（exists=false 被搶先），重跑後空機器改套用雲端；ALREADY_EXISTS 409 也一樣`() {
+    for (is409 in listOf(false, true)) {
+      val e = env()
+      e.fb.existsConflictIs409 = is409
+      e.fb.beforeNextCommit = { e.fb.remote(e.uid, payloadWith(50.0)) }
+      assertTrue("409=$is409", e.sync.syncNow() is SyncOutcome.Pulled)
+      assertEquals("409=$is409", 50.0, e.store.opening.value.shares, 0.0)
+      assertEquals(1, e.commits().size)
+    }
+  }
+
+  @Test fun `前提條件連續失敗最多重跑 3 次，之後回 Contended，dirty 留著下次再試`() {
+    val e = usedAndSynced()
+    e.store.setOpening(Opening(shares = 2.0))
+    val getsBefore = e.gets()
+    e.fb.rejectCommits = true
+
+    assertEquals(SyncError.Contended, assertThrows(SyncException::class.java) { e.sync.syncNow() }.error)
+    assertEquals(3, e.gets() - getsBefore)
+    assertEquals(1 + 3, e.commits().size)
+    assertEquals(SyncStatus.Failed(SyncError.Contended, e.clock()), e.sync.status.value)
+    assertTrue(e.store.sync.value.dirty)
+  }
+
+  @Test fun `同步中使用者又改了：上傳成功也維持 dirty，下一輪再傳`() {
+    val e = usedAndSynced()
+    e.store.setOpening(Opening(shares = 2.0))
+    e.fb.beforeNextCommit = { e.store.setOpening(Opening(shares = 3.0)) }
+    assertTrue(e.sync.syncNow() is SyncOutcome.Pushed)
+    assertTrue(e.store.sync.value.dirty)
+    assertTrue(e.sync.syncNow() is SyncOutcome.Pushed)
+    assertEquals(3.0, e.fb.remotePayload(e.uid).opening.shares, 0.0)
+    assertFalse(e.store.sync.value.dirty)
+  }
+
+  @Test fun `換 Google 帳號後舊的 base 不能拿來比：新帳號的雲端有文件時走兩邊都改過`() {
+    val e = usedAndSynced()
+    e.sync.signInWithGoogleIdToken("google-id-other@example.com")
+    e.fb.remote(e.uid, payloadWith(50.0))
+    assertTrue(e.sync.syncNow() is SyncOutcome.Conflict)
+  }
+
+  @Test fun `金鑰跟著同步：雲端那份一律帶 FinLab token 與富果金鑰，不看 includeTokenInBackup；匯出檔照舊清空`() {
+    val e = env()
+    e.store.updateSettings { it.copy(includeTokenInBackup = false, finlabToken = "fake-finlab-token", fugleApiKey = "fake-fugle-key") }
+    e.store.setOpening(Opening(shares = 1.0))
+    assertTrue(e.sync.syncNow() is SyncOutcome.Pushed)
+
+    val cloud = e.fb.remotePayload(e.uid).settings
+    assertEquals("fake-finlab-token", cloud.finlabToken)
+    assertEquals("fake-fugle-key", cloud.fugleApiKey)
+    assertEquals("", e.store.toBackup().settings.finlabToken)
+    assertEquals("", e.store.toBackup().settings.fugleApiKey)
+  }
+
+  @Test fun `在一台改金鑰算改內容：下一輪上傳，另一台自動拿到`() {
+    val fb = FakeFirebase()
+    val a = usedAndSynced(fb)
+    val b = env(fb)
+    assertTrue(b.sync.syncNow() is SyncOutcome.Pulled)
+    assertEquals("", b.store.settings.value.finlabToken)
+
+    a.store.updateSettings { it.copy(finlabToken = "fake-token-1", fugleApiKey = "fake-fugle-1") }
+    assertTrue(a.store.sync.value.dirty)
+    assertTrue(a.sync.syncNow() is SyncOutcome.Pushed)
+    assertTrue(b.sync.syncNow() is SyncOutcome.Pulled)
+    assertEquals("fake-token-1", b.store.settings.value.finlabToken)
+    assertEquals("fake-fugle-1", b.store.settings.value.fugleApiKey)
+
+    b.store.updateSettings { it.copy(finlabToken = "fake-token-2") }
+    assertTrue(b.sync.syncNow() is SyncOutcome.Pushed)
+    assertTrue(a.sync.syncNow() is SyncOutcome.Pulled)
+    assertEquals("fake-token-2", a.store.settings.value.finlabToken)
+    assertEquals("fake-fugle-1", a.store.settings.value.fugleApiKey)
+  }
+
+  @Test fun `套用雲端時雲端的金鑰是空的，保留這台原本的`() {
+    val e = env()
+    e.store.updateSettings { it.copy(finlabToken = "fake-local-token", fugleApiKey = "fake-local-fugle") }
+    e.fb.remote(e.uid, payloadWith(5.0))
+    assertTrue(e.sync.syncNow() is SyncOutcome.Pulled)
+    assertEquals(5.0, e.store.opening.value.shares, 0.0)
+    assertEquals("fake-local-token", e.store.settings.value.finlabToken)
+    assertEquals("fake-local-fugle", e.store.settings.value.fugleApiKey)
+  }
+
+  @Test fun `文件有 updateTime 沒有 payload 欄位：說讀不懂，不當成沒有文件去覆蓋`() {
+    val e = env()
+    e.fb.docs[e.fb.docName(e.uid)] = FakeFirebase.Doc(buildJsonObject { }, Instant.EPOCH, Instant.EPOCH.plusSeconds(1))
+    assertEquals(SyncError.BadRemote("沒有 payload"), assertThrows(SyncException::class.java) { e.sync.syncNow() }.error)
+    assertEquals(0, e.commits().size)
   }
 
   @Test fun `Firestore 401 一次就換 token 重試`() {

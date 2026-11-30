@@ -50,6 +50,12 @@
 - CLI `next` 的「明天不用動作」已改成下個交易日說法。
 - 測試：Rust `cargo test --workspace` 全過；Android Debug 205／Release 153 個 0 失敗、assembleRelease 成功。已發佈 v0.2.0（versionCode 2，GitHub Release 四個附檔；舊 0.1.0 的 CLI 查得到新版、簽章驗過）。dist 改成每版一個資料夾，發版工具只留最新 3 版；本機 0.1.0 檔已清。手機上裝的還是 0.1.0。
 
+## 2026-11-30 上午：同步從沒成功過的根因、多裝置自動同步、金鑰同步，發佈 0.2.1
+
+- 使用者實機（Windows）：「Firebase 回的資料看不懂：沒有payload」。根因：文件路徑 `users/<uid>/state` 是奇數段＝集合，GET 回空清單、寫入被拒；兩平台從來沒同步成功，假伺服器沒照真規則才沒抓到。改成 `users/<uid>/ladder/state`，兩邊的假 Firestore 改照真規則（舊路徑時 Rust 10 個、Android 27 個測試紅）。
+- 使用者「可不可以自動同步 我有多部手機跟電腦」「還有要支援TOKEN自動同步」：規格在 `docs\同步與更新.md`〈多裝置自動同步〉。每台記 syncBase（雲端文件 updateTime）與 dirty，決策表＋Firestore 前提條件（被搶先就重跑，最多 3 次）；兩邊都改過不自動決定、畫面顯示「選一份」。觸發：登入後、回到前景（滿 1 分鐘）、每 5 分鐘、改動後 5 秒、Android 每日背景更新前。上傳一律帶 FinLab token 與富果金鑰，雲端空的不清本機的。
+- 測試：Rust `cargo test --workspace` 全過；Android Debug 240／Release 183 個 0 失敗、assembleRelease 成功。**還沒跟真的 Firestore 跑過**（只有使用者帳號登得進去），要發版後實機驗。
+
 ## 接續交接
 
 1. `cctodo attach "0050 加減碼 Android App"` 看板塊。

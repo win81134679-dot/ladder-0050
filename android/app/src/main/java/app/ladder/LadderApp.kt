@@ -116,7 +116,7 @@ class LadderApp : Application() {
   }
 
   fun dailyUpdate(): DailyUpdate =
-    DailyUpdate({ store.settings.value }, { marketRepo().refresh() }, ::nextStep, notifier, quote::latestTradeDate)
+    DailyUpdate({ store.settings.value }, { marketRepo().refresh() }, ::nextStep, notifier, quote::latestTradeDate, syncFirst = { autoSync.syncIfEnabled() })
 
   fun preCloseCheck(): PreCloseCheck = PreCloseCheck({ store.settings.value }, ::cachedBars, ::nextStep, quote::fetch, notifier)
 
@@ -125,7 +125,6 @@ class LadderApp : Application() {
     notifier.createChannels()
     autoBackup.start()
     autoSync.start()
-    appScope.launch { autoSync.onStartup() }
     appScope.launch {
       store.settings
         .map { listOf(it.dailyUpdate, it.updateHour, it.updateMinute, it.notifyPreClose, it.preCloseTimes) }

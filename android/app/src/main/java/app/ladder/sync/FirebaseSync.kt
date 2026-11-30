@@ -26,6 +26,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
@@ -58,18 +59,27 @@ sealed interface SyncError {
   data class BadRemote(val message: String) : SyncError
   /** 「從雲端還原」但雲端還沒有資料。 */
   data object NoRemote : SyncError
+  /** 前提條件連續失敗：別台一直在改同一份文件。 */
+  data object Contended : SyncError
 }
 
 class SyncException(val error: SyncError) : Exception(error.toString())
 
-data class RemoteState(val payload: BackupPayload, val updatedAt: Instant)
+/** [updatedAt] 是寫的那台的內容改動時間（我們自己的欄位）；[updateTime] 是 Firestore 伺服器記的文件時間，同步比的是它。 */
+data class RemoteState(val payload: BackupPayload, val updatedAt: Instant, val updateTime: Instant)
 
 sealed interface SyncOutcome {
   data class Pushed(val updatedAt: Instant) : SyncOutcome
   data class Pulled(val updatedAt: Instant) : SyncOutcome
   data object UpToDate : SyncOutcome
-  /** 雲端比這台新：畫面問要哪一份，再呼叫 [FirebaseSync.resolve]。 */
-  data class Conflict(val remote: BackupPayload, val remoteUpdatedAt: Instant, val local: BackupPayload, val localUpdatedAt: Instant) : SyncOutcome
+  /** 兩邊都改過：不自動決定，畫面問要哪一份，再呼叫 [FirebaseSync.resolve]。 */
+  data class Conflict(
+    val remote: BackupPayload,
+    val remoteUpdatedAt: Instant,
+    val remoteUpdateTime: Instant,
+    val local: BackupPayload,
+    val localUpdatedAt: Instant,
+  ) : SyncOutcome
 }
 
 sealed interface SyncStatus {
@@ -89,7 +99,8 @@ class FirebaseEndpoints(
 
 /**
  * Firebase Auth＋Firestore 的 REST，規格在 docs/同步與更新.md〈Firebase 同步〉。整份備份當一個字串存在
- * `users/<uid>/state` 的 payload 欄位，`updatedAt` 是這台內容最後改動的時間（不是上傳時間），兩台比的是內容新舊。
+ * `users/<uid>/ladder/state` 的 payload 欄位（文件路徑必須是偶數段）。誰比較新不看時間戳，看 Firestore 文件的 updateTime
+ * 跟這台記的 syncBase、再加 dirty 旗標（決策表在 docs/同步與更新.md〈多裝置自動同步〉）；上傳一律帶前提條件。
  *
  * 官方文件（2026-11-30 查）：
  * - Auth REST：https://firebase.google.com/docs/reference/rest/auth （signInWithIdp 回 idToken、refreshToken、localId、email、expiresIn；
@@ -147,49 +158,27 @@ class FirebaseSync(
   @Synchronized
   fun pull(): RemoteState? = op { fetchRemote() }
 
+  /** 一輪同步：先 GET，再照決策表上傳、套用、什麼都不做，或回 [SyncOutcome.Conflict]。 */
   @Synchronized
-  fun push(): SyncOutcome.Pushed = op { upload() }
+  fun syncNow(): SyncOutcome = op { round() }
 
-  /** 「立即同步」：雲端沒有或較舊就上傳；一樣新什麼都不做；雲端較新回 [SyncOutcome.Conflict]。 */
-  @Synchronized
-  fun syncNow(): SyncOutcome = op {
-    val remote = fetchRemote()
-    val local = store.contentUpdatedAt.value
-    when {
-      remote == null || remote.updatedAt < local -> upload()
-      remote.updatedAt == local -> SyncOutcome.UpToDate
-      else -> SyncOutcome.Conflict(remote.payload, remote.updatedAt, store.toBackup(), local)
-    }
-  }
-
-  /** 衝突後的選擇。用雲端：先把這台寫成 backup.before-sync.json 再套用；用這台：把改動時間推到現在再上傳，另一台下次才不會又蓋回來。 */
+  /** 衝突後的選擇。用雲端：先把這台寫成 backup.before-sync.json 再套用；用這台：帶「雲端還是你看到的那份」的前提條件上傳，雲端又變了就重跑一輪。 */
   @Synchronized
   fun resolve(conflict: SyncOutcome.Conflict, keepRemote: Boolean): SyncOutcome = op {
+    val seq = store.changeCount()
     if (keepRemote) {
-      applyRemote(RemoteState(conflict.remote, conflict.remoteUpdatedAt))
+      applyRemote(RemoteState(conflict.remote, conflict.remoteUpdatedAt, conflict.remoteUpdateTime), seq)
     } else {
-      store.touch()
-      upload()
+      upload(seq, Precondition.At(conflict.remoteUpdateTime)) ?: round()
     }
   }
 
-  /** 啟動時一次：雲端較新就套用（先存 before-sync），這台較新就上傳（離線時的改動），一樣就不動。 */
-  @Synchronized
-  fun startupSync(): SyncOutcome = op {
-    val remote = fetchRemote()
-    val local = store.contentUpdatedAt.value
-    when {
-      remote == null || remote.updatedAt < local -> upload()
-      remote.updatedAt == local -> SyncOutcome.UpToDate
-      else -> applyRemote(remote)
-    }
-  }
-
-  /** 「從雲端還原」：不比新舊，直接用雲端那份。 */
+  /** 「從雲端還原」：不管 dirty，直接用雲端那份。 */
   @Synchronized
   fun restoreFromCloud(): SyncOutcome.Pulled = op {
+    val seq = store.changeCount()
     val remote = fetchRemote() ?: throw SyncException(SyncError.NoRemote)
-    applyRemote(remote)
+    applyRemote(remote, seq)
   }
 
   /** 登出：丟掉 refresh token 與 email，並請系統忘掉這次選的帳號。 */
@@ -229,14 +218,40 @@ class FirebaseSync(
     }
   }
 
-  private fun applyRemote(remote: RemoteState): SyncOutcome.Pulled {
+  private fun round(): SyncOutcome {
+    repeat(MAX_ROUNDS) {
+      val uid = uid()
+      val seq = store.changeCount()
+      val remote = fetchRemote()
+      val st = store.sync.value
+      val base = st.syncBase.takeIf { st.baseUid == uid }?.let { runCatching { Instant.parse(it) }.getOrNull() }
+      // 沒有 base（沒同步過、或換了帳號）：空機器視為沒改過，用過的機器視為改過，不然會用雲端蓋掉登入前記的資料。
+      val dirty = if (base == null) store.hasUserContent() else st.dirty
+      when {
+        remote == null -> upload(seq, Precondition.NotExists)?.let { return it }
+        base != null && remote.updateTime == base ->
+          if (!dirty) return SyncOutcome.UpToDate else upload(seq, Precondition.At(remote.updateTime))?.let { return it }
+        !dirty -> return applyRemote(remote, seq)
+        else -> return SyncOutcome.Conflict(remote.payload, remote.updatedAt, remote.updateTime, store.toBackup(forCloud = true), store.contentUpdatedAt.value)
+      }
+    }
+    throw SyncException(SyncError.Contended)
+  }
+
+  private fun applyRemote(remote: RemoteState, seqAtStart: Long): SyncOutcome.Pulled {
     backup.write(store.toBackup(), BackupSlot.BEFORE_SYNC)
     store.applyBackup(remote.payload, ChangeOrigin.SYNC, remote.updatedAt)
-    store.recordSync(SyncDirection.DOWN, clock())
+    store.markSynced(uid(), remote.updateTime.toString(), seqAtStart, SyncDirection.DOWN, clock())
     return SyncOutcome.Pulled(remote.updatedAt)
   }
 
-  private fun upload(): SyncOutcome.Pushed {
+  private sealed interface Precondition {
+    data object NotExists : Precondition
+    data class At(val updateTime: Instant) : Precondition
+  }
+
+  /** 前提條件不符（別台剛寫過）回 null，呼叫端重跑一輪。 */
+  private fun upload(seqAtStart: Long, pre: Precondition): SyncOutcome.Pushed? {
     val cfg = config()
     val updatedAt = store.contentUpdatedAt.value
     val body = buildJsonObject {
@@ -246,7 +261,7 @@ class FirebaseSync(
             putJsonObject("update") {
               put("name", docName(cfg))
               putJsonObject("fields") {
-                putJsonObject("payload") { put("stringValue", BackupCodec.encode(store.toBackup())) }
+                putJsonObject("payload") { put("stringValue", BackupCodec.encode(store.toBackup(forCloud = true))) }
                 putJsonObject("updatedAt") { put("timestampValue", updatedAt.toString()) }
               }
             }
@@ -256,16 +271,31 @@ class FirebaseSync(
                 add("updatedAt")
               }
             }
+            putJsonObject("currentDocument") {
+              when (pre) {
+                Precondition.NotExists -> put("exists", false)
+                is Precondition.At -> put("updateTime", pre.updateTime.toString())
+              }
+            }
           },
         )
       }
     }
     val url = "${endpoints.firestore}/v1/projects/${cfg.projectId}/databases/(default)/documents:commit"
-    firestore("POST", url, body.toString().toByteArray(Charsets.UTF_8)).also { r ->
-      if (!r.ok) throw firestoreError(r)
+    val r = firestore("POST", url, body.toString().toByteArray(Charsets.UTF_8))
+    if (!r.ok) {
+      if (isPreconditionFailure(r)) return null
+      throw firestoreError(r)
     }
-    store.recordSync(SyncDirection.UP, clock())
+    val wrote = parse(r)["writeResults"]?.jsonArray?.firstOrNull()?.jsonObject?.str("updateTime")?.let { runCatching { Instant.parse(it) }.getOrNull() }
+      ?: throw SyncException(SyncError.Server(r.status, "回應缺 updateTime"))
+    store.markSynced(uid(), wrote.toString(), seqAtStart, SyncDirection.UP, clock())
     return SyncOutcome.Pushed(updatedAt)
+  }
+
+  private fun isPreconditionFailure(r: HttpResponse): Boolean {
+    val st = runCatching { parse(r)["error"]?.jsonObject?.get("status")?.jsonPrimitive?.contentOrNull }.getOrNull()
+    return r.status == 409 || st == "FAILED_PRECONDITION" || st == "ALREADY_EXISTS" || st == "ABORTED"
   }
 
   private fun fetchRemote(): RemoteState? {
@@ -273,8 +303,12 @@ class FirebaseSync(
     val r = firestore("GET", "${endpoints.firestore}/v1/${docName(cfg)}", null)
     if (r.status == 404) return null
     if (!r.ok) throw firestoreError(r)
-    val fields = parse(r)["fields"]?.jsonObject ?: return null
-    val payloadText = fields["payload"]?.jsonObject?.get("stringValue")?.jsonPrimitive?.contentOrNull ?: return null
+    val doc = parse(r)
+    val updateTime = doc.str("updateTime").let { runCatching { Instant.parse(it) }.getOrNull() }
+      ?: throw SyncException(SyncError.BadRemote("回應不是一份文件"))
+    val fields = doc["fields"]?.jsonObject
+    val payloadText = fields?.get("payload")?.jsonObject?.get("stringValue")?.jsonPrimitive?.contentOrNull
+      ?: throw SyncException(SyncError.BadRemote("沒有 payload"))
     val at = fields["updatedAt"]?.jsonObject?.get("timestampValue")?.jsonPrimitive?.contentOrNull
       ?.let { runCatching { Instant.parse(it) }.getOrNull() } ?: Instant.EPOCH
     val payload = try {
@@ -282,7 +316,7 @@ class FirebaseSync(
     } catch (e: BackupFormatException) {
       throw SyncException(SyncError.BadRemote(e.message ?: ""))
     }
-    return RemoteState(payload, at)
+    return RemoteState(payload, at, updateTime)
   }
 
   /** 401 時換一次 token 再試；還是 401 才算失敗。 */
@@ -389,13 +423,12 @@ class FirebaseSync(
     return Config(projectId, apiKey)
   }
 
-  private fun docName(cfg: Config): String {
-    val uid = session?.uid ?: run {
-      idToken()
-      session!!.uid
-    }
-    return "projects/${cfg.projectId}/databases/(default)/documents/users/$uid/state"
+  private fun uid(): String = session?.uid ?: run {
+    idToken()
+    session!!.uid
   }
+
+  private fun docName(cfg: Config): String = "projects/${cfg.projectId}/databases/(default)/documents/users/${uid()}/ladder/state"
 
   private fun parse(r: HttpResponse): JsonObject =
     runCatching { JSON.parseToJsonElement(r.text).jsonObject }.getOrElse { throw SyncException(SyncError.Server(r.status, "回應不是 JSON")) }
@@ -412,6 +445,7 @@ class FirebaseSync(
   private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
   private companion object {
+    const val MAX_ROUNDS = 3
     val JSON = Json { ignoreUnknownKeys = true }
 
     /** securetoken 說這個 refresh token 再也換不到 token 的代碼；其餘代碼（INVALID_GRANT_TYPE 之類）是程式或伺服器的問題。 */

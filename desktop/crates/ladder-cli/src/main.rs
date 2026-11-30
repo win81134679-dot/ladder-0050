@@ -50,8 +50,9 @@ enum Cmd {
         cmd: BackupCmd,
     },
     Sync {
+        /// 不給子指令＝跑一輪同步（照決策表：雲端沒有就上傳、只有這台改過就上傳、只有雲端改過就套用、兩邊都改過就停下來）。
         #[command(subcommand)]
-        cmd: SyncCmd,
+        cmd: Option<SyncCmd>,
     },
     Update {
         #[command(subcommand)]
@@ -73,7 +74,7 @@ enum BackupCmd {
 /// 登入只在 ladder-gui（設定 → 備份與同步 → 用 Google 登入）；這裡沿用它存在本機的 refreshToken。
 #[derive(Subcommand)]
 enum SyncCmd {
-    /// 把本機設定上傳；雲端比較新時要加 --force。
+    /// 把本機設定上傳（帶前提條件）；雲端有這台沒看過的版本時要加 --force。
     Push {
         #[arg(long)]
         force: bool,
@@ -98,8 +99,9 @@ fn main() -> ExitCode {
         Cmd::Sim { bars, start, capital } => sim(bars, start, capital),
         Cmd::Backup { cmd: BackupCmd::Export { out } } => export(out),
         Cmd::Backup { cmd: BackupCmd::Import { file } } => import(&file),
-        Cmd::Sync { cmd: SyncCmd::Push { force } } => sync_push(force),
-        Cmd::Sync { cmd: SyncCmd::Pull } => sync_pull(),
+        Cmd::Sync { cmd: None } => sync_round(),
+        Cmd::Sync { cmd: Some(SyncCmd::Push { force }) } => sync_push(force),
+        Cmd::Sync { cmd: Some(SyncCmd::Pull) } => sync_pull(),
         Cmd::Update { cmd: UpdateCmd::Check } => update_check(),
     };
     match r {
@@ -299,28 +301,48 @@ fn export(out: Option<PathBuf>) -> Res {
     Ok(())
 }
 
-/// 跟 GUI 的 `merge_token` 同一條：沒帶 FinLab token 就用這台的；登入的 Google 帳號（顯示用）一律是這台的。
-fn merge_token(mut incoming: BackupPayload, local: &BackupPayload) -> BackupPayload {
-    if incoming.settings.finlab_token.is_empty() {
-        incoming.settings.finlab_token = local.settings.finlab_token.clone();
-    }
-    incoming.settings.firebase_email = local.settings.firebase_email.clone();
-    incoming
-}
-
 fn import(file: &Path) -> Res {
     let local = state()?;
     let incoming = backup::load(file).map_err(|e| e.to_string())?;
-    let merged = merge_token(incoming, &local);
+    let merged = sync::keep_local_secrets(incoming, &local);
     save_state(&merged)?;
+    let mut ss = sync::SyncState::load(&paths::sync_state());
+    ss.mark_dirty();
+    ss.save(&paths::sync_state()).map_err(|e| e.to_string())?;
     println!("已從 {} 匯入：{} 筆成交、{} 筆入出金", file.display(), merged.trades.len(), merged.cash_moves.len());
     Ok(())
 }
 
 const SIGN_IN_IN_GUI: &str = "先在 ladder-gui 的設定 → 備份與同步按「用 Google 登入」";
 
+struct Fb {
+    st: BackupPayload,
+    cfg: sync::FirebaseConfig,
+    ep: sync::Endpoints,
+    session: sync::Session,
+    ss: sync::SyncState,
+}
+
+impl Fb {
+    fn finish(&mut self, base: String, dir: sync::Dir) -> Res {
+        self.ss.synced(base, Utc::now(), dir);
+        self.ss.save(&paths::sync_state()).map_err(|e| e.to_string())
+    }
+
+    fn apply(&mut self, remote: sync::Remote) -> Res {
+        sync::keep_before_sync(&paths::app_dir(), &self.st).map_err(|e| e.to_string())?;
+        save_state(&sync::keep_local_secrets(remote.payload, &self.st))?;
+        println!(
+            "已套用雲端那份（{}），原本的存在 {}",
+            sync::timestamp(remote.updated_at),
+            paths::app_dir().join("backup.before-sync.json").display()
+        );
+        self.finish(remote.update_time, sync::Dir::FromCloud)
+    }
+}
+
 /// 狀態、Firebase 設定與一個有效的 session（用 GUI 存的 refreshToken 換）。
-fn firebase() -> Result<(BackupPayload, sync::FirebaseConfig, sync::Endpoints, sync::Session), String> {
+fn firebase() -> Result<Fb, String> {
     let _ = sync::secret::drop_legacy_password(&paths::app_dir());
     let st = state()?;
     let cfg = sync::FirebaseConfig::resolve(&st.settings, sync::BundledFirebase::load_beside_exe().as_ref())
@@ -331,37 +353,60 @@ fn firebase() -> Result<(BackupPayload, sync::FirebaseConfig, sync::Endpoints, s
         sync::SyncError::SignedOut(code) => format!("登入已失效（{code}），已清掉；{SIGN_IN_IN_GUI}重新登入"),
         other => other.to_string(),
     })?;
-    Ok((st, cfg, ep, session))
+    let ss = sync::SyncState::load(&paths::sync_state());
+    Ok(Fb { st, cfg, ep, session, ss })
+}
+
+/// 跑一輪，照決策表（上傳要帶前提條件、被別台搶先就重跑）；兩邊都改過時不自動決定。
+fn sync_round() -> Res {
+    let mut fb = firebase()?;
+    let dirty = fb.ss.is_dirty(&fb.st);
+    let local = sync::for_sync(&fb.st, &fb.st.exported_at);
+    match sync::round(&fb.ep, &fb.cfg, &fb.session, &local, fb.ss.base.as_deref(), dirty, Utc::now()).map_err(|e| e.to_string())? {
+        sync::Round::Nothing { base } => {
+            println!("雲端跟這台一致，沒有要做的事");
+            fb.finish(base, sync::Dir::NoChange)
+        }
+        sync::Round::Uploaded { base } => {
+            println!("已上傳到 Firebase");
+            fb.finish(base, sync::Dir::ToCloud)
+        }
+        sync::Round::Applied(remote) => fb.apply(remote),
+        sync::Round::Conflict(_) => Err("這台跟雲端都改過：要用雲端的就跑 ladder sync pull，要用這台的就跑 ladder sync push --force".into()),
+    }
 }
 
 fn sync_push(force: bool) -> Res {
-    let (mut st, cfg, ep, session) = firebase()?;
-    let remote = sync::pull(&ep, &cfg, &session).map_err(|e| e.to_string())?;
-    if sync::decide(sync::local_updated(&st), remote.as_ref().map(|r| r.updated_at)) == sync::Decision::Download && !force {
-        return Err("雲端那份比本機新：要用雲端的就跑 ladder sync pull，確定要蓋掉雲端就加 --force".into());
+    let mut fb = firebase()?;
+    let remote = sync::pull(&fb.ep, &fb.cfg, &fb.session).map_err(|e| e.to_string())?;
+    if let Some(r) = &remote
+        && fb.ss.base.as_deref() != Some(r.update_time.as_str())
+        && !force
+    {
+        return Err("雲端那份跟這台上次同步的不一樣（別台改過）：要用雲端的就跑 ladder sync pull，確定要蓋掉雲端就加 --force".into());
     }
-    let now = Utc::now();
-    st.exported_at = backup::now_iso();
-    sync::push(&ep, &cfg, &session, &backup::for_export(&st, &st.exported_at), now).map_err(|e| e.to_string())?;
-    save_state(&st)?;
-    println!("已上傳到 Firebase（{}）", sync::timestamp(now));
-    Ok(())
+    let pre = match &remote {
+        Some(r) => sync::Precondition::UpdateTime(r.update_time.clone()),
+        None => sync::Precondition::Absent,
+    };
+    fb.st.exported_at = backup::now_iso();
+    let local = sync::for_sync(&fb.st, &fb.st.exported_at);
+    let base = sync::push(&fb.ep, &fb.cfg, &fb.session, &local, Utc::now(), &pre).map_err(|e| match e {
+        sync::SyncError::Precondition => "雲端剛被別台改過，再跑一次".to_string(),
+        other => other.to_string(),
+    })?;
+    save_state(&fb.st)?;
+    println!("已上傳到 Firebase");
+    fb.finish(base, sync::Dir::ToCloud)
 }
 
 fn sync_pull() -> Res {
-    let (st, cfg, ep, session) = firebase()?;
-    let Some(remote) = sync::pull(&ep, &cfg, &session).map_err(|e| e.to_string())? else {
+    let mut fb = firebase()?;
+    let Some(remote) = sync::pull(&fb.ep, &fb.cfg, &fb.session).map_err(|e| e.to_string())? else {
         println!("雲端還沒有資料，先跑 ladder sync push");
         return Ok(());
     };
-    sync::keep_before_sync(&paths::app_dir(), &st).map_err(|e| e.to_string())?;
-    save_state(&merge_token(remote.payload, &st))?;
-    println!(
-        "已套用雲端那份（{}），原本的存在 {}",
-        sync::timestamp(remote.updated_at),
-        paths::app_dir().join("backup.before-sync.json").display()
-    );
-    Ok(())
+    fb.apply(remote)
 }
 
 fn update_check() -> Res {

@@ -56,9 +56,7 @@ import app.ladder.SizeMode
 import app.ladder.backup.BackupFormatException
 import app.ladder.backup.BackupStatus
 import app.ladder.backup.ImportPreview
-import app.ladder.store.SyncDirection
 import app.ladder.sync.SyncException
-import app.ladder.sync.SyncOutcome
 import app.ladder.sync.SyncStatus
 import app.ladder.update.UpdateException
 import app.ladder.update.UpdateInstaller
@@ -237,6 +235,8 @@ private fun openNotificationSettings(context: Context) {
 
 private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
 
+private fun stampShort(i: Instant): String = i.atZone(app.ladder.quote.IntradayQuote.TAIPEI).format(DateTimeFormatter.ofPattern("HH:mm"))
+
 private fun stamp(i: Instant): String = i.atZone(app.ladder.quote.IntradayQuote.TAIPEI).format(STAMP)
 
 @Composable
@@ -268,7 +268,7 @@ private fun BackupGroup(model: AppModel, snackbar: SnackbarHostState) {
       is BackupStatus.Failed -> Text("備份寫不進去：${s.message}", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
       BackupStatus.Idle -> {}
     }
-    SwitchRow("備份含 FinLab token", "關掉的話換手機要重貼 token", st.includeTokenInBackup, { v -> model.store.updateSettings { it.copy(includeTokenInBackup = v) } })
+    SwitchRow("備份含 FinLab token", Texts.TOKEN_BACKUP_NOTE, st.includeTokenInBackup, { v -> model.store.updateSettings { it.copy(includeTokenInBackup = v) } })
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       FilledTonalButton(onClick = { export.launch("0050加減碼-backup-${ZonedDateTime.now(app.ladder.quote.IntradayQuote.TAIPEI).format(DateTimeFormatter.BASIC_ISO_DATE)}.json") }) { Text("立即匯出…") }
       OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("從檔案匯入…") }
@@ -319,9 +319,10 @@ private fun SyncGroup(model: AppModel) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var confirmRestore by remember { mutableStateOf(false) }
+  val conflict by model.autoSync.pendingConflict.collectAsStateWithLifecycle()
   val running = status == SyncStatus.Running
   Group("雲端同步") {
-    SwitchRow("Firebase 同步", "改了設定或成交就上傳；開 App 時下載一次", st.firebaseSync, { v -> model.store.updateSettings { it.copy(firebaseSync = v) } })
+    SwitchRow("Firebase 同步", Texts.SYNC_SWITCH_NOTE, st.firebaseSync, { v -> model.store.updateSettings { it.copy(firebaseSync = v) } })
     // 內建時欄位是空的：提示字不寫成像已填的值，下面一行說明就夠；內建的金鑰不在欄位裡，所以沒有「顯示」可按。
     TextRow(
       "專案 ID",
@@ -343,43 +344,26 @@ private fun SyncGroup(model: AppModel) {
       if (!model.sync.googleConfigured) Text("這版沒有設定 Google 登入", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
       else Note("用 Google 帳號登入，手機與電腦就共用同一份帳戶紀錄。")
       Button(onClick = {
-        scope.launch {
-          runCatching {
-            model.sync.signInWithGoogle(context.findActivity())
-            withContext(Dispatchers.IO) {
-              val out = model.sync.syncNow()
-              if (out is SyncOutcome.Conflict) model.setManualConflict(out)
-            }
-            if (!st.firebaseSync) model.store.updateSettings { it.copy(firebaseSync = true) }
-          }
-        }
+        scope.launch { runCatching { model.autoSync.signIn(context.findActivity()) } }
       }, enabled = !running && model.sync.googleConfigured) { Text(if (running) "登入中…" else "用 Google 登入") }
     } else {
       Text("已登入 ${syncState.email.ifEmpty { st.firebaseEmail }}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = {
           scope.launch {
-            withContext(Dispatchers.IO) {
-              runCatching {
-                val out = model.sync.syncNow()
-                if (out is SyncOutcome.Conflict) model.setManualConflict(out)
-              }
-            }
+            withContext(Dispatchers.IO) { model.autoSync.syncNow() }
           }
         }, enabled = !running) { Text(if (running) "同步中…" else "立即同步") }
         OutlinedButton(onClick = { confirmRestore = true }, enabled = !running) { Text("從雲端還原") }
         TextButton(onClick = { scope.launch { model.sync.signOut(context.findActivity()) } }, enabled = !running) { Text("登出") }
       }
     }
-    val last = syncState.lastSyncAt.takeIf { it.isNotEmpty() }?.let { runCatching { Instant.parse(it) }.getOrNull() }
-    val dir = when (syncState.lastDirection) {
-      SyncDirection.UP -> "（這台→雲端）"
-      SyncDirection.DOWN -> "（雲端→這台）"
-      null -> ""
+    if (signedIn) {
+      val line = Texts.syncLine(st.firebaseSync, syncState, status, conflict != null) { stampShort(it) }
+      if (line.error) Text(line.text, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) else Note(line.text)
+      if (conflict != null) Button(onClick = { model.openConflict(true) }, modifier = Modifier.testTag("sync-pick")) { Text("選一份") }
     }
-    Note(if (last != null) "上次同步 ${stamp(last)}$dir" else "還沒同步過")
-    (status as? SyncStatus.Failed)?.let { Text(Texts.syncError(it.error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-    Note("同步的是同一份備份檔。兩邊都改過時以較新的為準，會先問你。")
+    Note(Texts.SYNC_EXPLAIN)
   }
   if (confirmRestore) {
     AlertDialog(

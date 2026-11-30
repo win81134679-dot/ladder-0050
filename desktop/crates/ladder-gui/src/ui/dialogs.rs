@@ -37,7 +37,7 @@ pub fn show(app: &mut App, ctx: &egui::Context, p: &Palette) {
                 Dialog::Cash(f) => cash(app, ui, p, f),
                 Dialog::Opening(f) => opening(app, ui, p, f),
                 Dialog::Import { from, payload } => import(app, ui, p, from, payload),
-                Dialog::SyncConflict { remote, remote_at } => conflict(app, ui, p, remote, *remote_at),
+                Dialog::SyncConflict(remote) => conflict(app, ui, p, remote),
             };
         });
         ctx.data_mut(|d| d.insert_temp(height_key, scrolled.content_size.y));
@@ -368,10 +368,10 @@ fn import(app: &mut App, ui: &mut Ui, p: &Palette, from: &std::path::Path, paylo
     if cancel { Outcome::Close } else { Outcome::Keep }
 }
 
-fn conflict(app: &mut App, ui: &mut Ui, p: &Palette, remote: &BackupPayload, at: chrono::DateTime<chrono::Utc>) -> Outcome {
-    title(ui, p, "雲端那份比較新");
-    let when = at.with_timezone(&crate::schedule::taipei()).format("%m-%d %H:%M");
-    wrap(ui, text(format!("雲端那份是 {when} 存的，比這台新。要用哪一份？|用雲端的之前，這台現在的會存成 backup.before-sync.json。"), 14.5, p.on_surface));
+fn conflict(app: &mut App, ui: &mut Ui, p: &Palette, remote: &ladder_core::sync::Remote) -> Outcome {
+    title(ui, p, "這台跟雲端都改過");
+    let when = remote.updated_at.with_timezone(&crate::schedule::taipei()).format("%m-%d %H:%M");
+    wrap(ui, text(format!("雲端那份是 {when} 存的，這台上次同步之後也改過。要用哪一份？|用雲端的之前，這台現在的會存成 backup.before-sync.json。"), 14.5, p.on_surface));
     let mut choice = 0;
     ui.add_space(12.0);
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -387,11 +387,11 @@ fn conflict(app: &mut App, ui: &mut Ui, p: &Palette, remote: &BackupPayload, at:
     });
     match choice {
         1 => {
-            app.apply_remote(remote.clone(), at);
+            app.apply_remote(remote.clone());
             Outcome::Close
         }
         2 => {
-            app.push_to_cloud();
+            app.overwrite_cloud(remote);
             Outcome::Close
         }
         3 => Outcome::Close,

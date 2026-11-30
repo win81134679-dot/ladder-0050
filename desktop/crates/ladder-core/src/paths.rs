@@ -24,6 +24,11 @@ pub fn update_state() -> PathBuf {
     app_dir().join("update-state.json")
 }
 
+/// 這台的同步記錄（上次同步的雲端版本、有沒有改過），不進備份。
+pub fn sync_state() -> PathBuf {
+    app_dir().join("sync-state.json")
+}
+
 /// Google 登入後 Firebase 給的 refreshToken（DPAPI 加密）；GUI 與 ladder.exe 共用這一份。
 pub fn firebase_session() -> PathBuf {
     app_dir().join("firebase-session.bin")

@@ -11,7 +11,7 @@ use chrono::{TimeZone, Utc};
 use common::{Resp, Server};
 use ladder_core::model::BackupPayload;
 use ladder_core::oauth::{self, GoogleClient, OAuthError};
-use ladder_core::sync::{self, Decision, Endpoints, FirebaseConfig, Session, SyncError};
+use ladder_core::sync::{self, Endpoints, FirebaseConfig, Plan, Precondition, Round, Session, SyncError};
 
 fn cfg() -> FirebaseConfig {
     FirebaseConfig { project_id: "ladder-test".into(), api_key: "KEY123".into() }
@@ -220,81 +220,395 @@ fn a_network_failure_keeps_the_stored_token() {
     assert!(file.exists(), "暫時的錯誤不算登出");
 }
 
-/// 存一份文件的假 Firestore；只認 `Bearer id-u1`。
-fn firestore() -> Server {
-    let s = Server::start();
-    let doc: Arc<Mutex<Option<serde_json::Value>>> = Arc::default();
-    s.on(move |req| {
-        let path = "/fs/projects/ladder-test/databases/(default)/documents/users/u1/state";
-        if !req.path.starts_with(path) {
-            return None;
+const DOC_PATH: &str = "users/u1/ladder/state";
+const DOCS_ROOT: &str = "/fs/projects/ladder-test/databases/(default)/documents/";
+
+struct Doc {
+    fields: serde_json::Value,
+    version: u32,
+}
+
+fn stamp(version: u32) -> String {
+    format!("2026-11-30T01:00:00.{version:06}Z")
+}
+
+fn pct_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            out.push(u8::from_str_radix(&s[i + 1..i + 3], 16).unwrap());
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
         }
-        if req.header("Authorization") != Some("Bearer id-u1") {
-            return Some(Resp::json(403, serde_json::json!({"error": {"code": 403, "message": "Missing or insufficient permissions."}})));
-        }
-        let mut d = doc.lock().unwrap();
-        match req.method.as_str() {
-            "PATCH" => {
-                assert_eq!(&req.path[path.len()..], "?updateMask.fieldPaths=payload&updateMask.fieldPaths=updatedAt");
-                let fields = req.json()["fields"].clone();
-                *d = Some(fields.clone());
-                Some(Resp::json(200, serde_json::json!({"name": "x", "fields": fields})))
+    }
+    String::from_utf8(out).unwrap()
+}
+
+fn fs_error(code: u16, status: &str) -> Resp {
+    Resp::json(code, serde_json::json!({"error": {"code": code, "message": status, "status": status}}))
+}
+
+/// 照真的 Firestore 規則的假伺服器：奇數段路徑是集合（GET 回 200 `{}`、寫入 400）、文件有 createTime／updateTime、
+/// PATCH 認 currentDocument.exists／updateTime（不符回 400 FAILED_PRECONDITION／409 ALREADY_EXISTS）、回應是整份文件；
+/// 而且每一次寫入都必須帶前提條件。只認 `Bearer id-u1`。
+struct Fs {
+    server: Server,
+    doc: Arc<Mutex<Option<Doc>>>,
+    /// 接下來 N 次 PATCH 之前，先有「別台」寫一次（模擬同時改）。
+    race: Arc<Mutex<u32>>,
+    /// 前提條件一律不符（模擬雲端一直被改）。
+    always_conflict: Arc<Mutex<bool>>,
+}
+
+impl Fs {
+    fn new() -> Fs {
+        let server = Server::start();
+        let doc: Arc<Mutex<Option<Doc>>> = Arc::default();
+        let race: Arc<Mutex<u32>> = Arc::default();
+        let always_conflict: Arc<Mutex<bool>> = Arc::default();
+        let (d, r, a) = (doc.clone(), race.clone(), always_conflict.clone());
+        server.on(move |req| {
+            let (path, query) = req.path.split_once('?').unwrap_or((req.path.as_str(), ""));
+            let rel = path.strip_prefix(DOCS_ROOT)?;
+            if req.header("Authorization") != Some("Bearer id-u1") {
+                return Some(Resp::json(403, serde_json::json!({"error": {"code": 403, "message": "Missing or insufficient permissions."}})));
             }
-            "GET" => Some(match d.as_ref() {
-                Some(fields) => Resp::json(200, serde_json::json!({"name": "x", "fields": fields, "updateTime": "2026-11-30T01:00:00.123456Z"})),
-                None => Resp::json(404, serde_json::json!({"error": {"code": 404, "message": "not found", "status": "NOT_FOUND"}})),
-            }),
-            _ => None,
-        }
-    });
-    s
+            let is_collection = rel.split('/').count() % 2 == 1;
+            let mut d = d.lock().unwrap();
+            match req.method.as_str() {
+                "GET" if is_collection => Some(Resp::json(200, serde_json::json!({}))),
+                "GET" if rel != DOC_PATH => Some(fs_error(404, "NOT_FOUND")),
+                "GET" => Some(match d.as_ref() {
+                    Some(doc) => Resp::json(
+                        200,
+                        serde_json::json!({"name": rel, "fields": doc.fields, "createTime": stamp(1), "updateTime": stamp(doc.version)}),
+                    ),
+                    None => fs_error(404, "NOT_FOUND"),
+                }),
+                "PATCH" if is_collection => Some(fs_error(400, "INVALID_ARGUMENT")),
+                "PATCH" => {
+                    let q: Vec<(String, String)> = query.split('&').filter_map(|p| p.split_once('=')).map(|(k, v)| (k.to_string(), pct_decode(v))).collect();
+                    let get = |k: &str| q.iter().find(|(n, _)| n == k).map(|(_, v)| v.clone());
+                    assert!(get("currentDocument.exists").is_some() || get("currentDocument.updateTime").is_some(), "每次上傳都要帶前提條件：{query}");
+                    {
+                        let mut left = r.lock().unwrap();
+                        if *left > 0 {
+                            *left -= 1;
+                            let version = d.as_ref().map(|x| x.version + 1).unwrap_or(1);
+                            let fields = serde_json::json!({"payload": {"stringValue": "{\"version\":1}"}, "updatedAt": {"timestampValue": "2026-11-30T00:00:00Z"}});
+                            *d = Some(Doc { fields, version });
+                        }
+                    }
+                    if *a.lock().unwrap() {
+                        return Some(fs_error(400, "FAILED_PRECONDITION"));
+                    }
+                    if get("currentDocument.exists").as_deref() == Some("false") && d.is_some() {
+                        return Some(fs_error(409, "ALREADY_EXISTS"));
+                    }
+                    if let Some(want) = get("currentDocument.updateTime")
+                        && d.as_ref().map(|x| stamp(x.version)) != Some(want)
+                    {
+                        return Some(fs_error(400, "FAILED_PRECONDITION"));
+                    }
+                    assert_eq!(get("updateMask.fieldPaths").as_deref(), Some("payload"));
+                    let fields = req.json()["fields"].clone();
+                    let version = d.as_ref().map(|x| x.version + 1).unwrap_or(1);
+                    *d = Some(Doc { fields: fields.clone(), version });
+                    Some(Resp::json(200, serde_json::json!({"name": rel, "fields": fields, "createTime": stamp(1), "updateTime": stamp(version)})))
+                }
+                _ => None,
+            }
+        });
+        Fs { server, doc, race, always_conflict }
+    }
+
+    fn ep(&self) -> Endpoints {
+        endpoints(&self.server)
+    }
+
+    /// 別台寫了這份備份（略過前提條件）。回新的 updateTime。
+    fn write_from_elsewhere(&self, p: &BackupPayload) -> String {
+        let text = String::from_utf8(ladder_core::backup::to_json(p)).unwrap();
+        let mut d = self.doc.lock().unwrap();
+        let version = d.as_ref().map(|x| x.version + 1).unwrap_or(1);
+        *d = Some(Doc { fields: serde_json::json!({"payload": {"stringValue": text}, "updatedAt": {"timestampValue": "2026-11-30T00:00:00Z"}}), version });
+        stamp(version)
+    }
+
+    fn stored_text(&self) -> Option<String> {
+        self.doc.lock().unwrap().as_ref().map(|d| d.fields["payload"]["stringValue"].as_str().unwrap().to_string())
+    }
+
+    fn calls(&self, method: &str) -> Vec<common::Req> {
+        self.server.requests().into_iter().filter(|r| r.method == method).collect()
+    }
 }
 
 fn session(id: &str) -> Session {
     Session { id_token: id.into(), refresh_token: "rt".into(), local_id: "u1".into(), expires_at: 0 }
 }
 
-#[test]
-fn push_then_pull_round_trips_the_whole_backup() {
-    let s = firestore();
-    let ep = endpoints(&s);
-    assert_eq!(sync::pull(&ep, &cfg(), &session("id-u1")).unwrap(), None, "雲端還沒有文件");
+fn payload(shares: f64) -> BackupPayload {
     let mut p = BackupPayload::default();
     p.exported_at = "2026-11-30T09:00:00+08:00".into();
-    p.opening.shares = 721.0;
+    p.opening.shares = shares;
+    p
+}
+
+fn now() -> chrono::DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 11, 30, 1, 0, 0).unwrap() + chrono::Duration::milliseconds(250)
+}
+
+fn run(fs: &Fs, local: &BackupPayload, base: Option<&str>, dirty: bool) -> Result<Round, SyncError> {
+    sync::round(&fs.ep(), &cfg(), &session("id-u1"), local, base, dirty, now())
+}
+
+#[test]
+fn push_then_pull_round_trips_the_whole_backup_with_preconditions() {
+    let fs = Fs::new();
+    let ep = fs.ep();
+    assert_eq!(sync::pull(&ep, &cfg(), &session("id-u1")).unwrap(), None, "雲端還沒有文件（真的文件路徑 GET 是 404）");
+    let mut p = payload(721.0);
     p.settings.finlab_token = "tok".into();
-    let at = Utc.with_ymd_and_hms(2026, 11, 30, 1, 0, 0).unwrap() + chrono::Duration::milliseconds(250);
-    sync::push(&ep, &cfg(), &session("id-u1"), &p, at).unwrap();
-    let stored = &s.requests().iter().rev().find(|r| r.method == "PATCH").unwrap().json()["fields"];
+    let t1 = sync::push(&ep, &cfg(), &session("id-u1"), &p, now(), &Precondition::Absent).unwrap();
+    assert_eq!(t1, stamp(1), "回應是文件，帶新的 updateTime");
+    let patch = &fs.calls("PATCH")[0];
+    assert!(patch.path.contains("currentDocument.exists=false"), "{}", patch.path);
+    let stored = &patch.json()["fields"];
     assert_eq!(stored["updatedAt"]["timestampValue"], "2026-11-30T01:00:00.250Z");
     let text = stored["payload"]["stringValue"].as_str().unwrap();
     assert!(text.contains("\"exportedAt\""), "整份備份 JSON 當一個字串存");
     assert!(!text.contains("\"rt\""), "refreshToken 不進 Firestore");
     let remote = sync::pull(&ep, &cfg(), &session("id-u1")).unwrap().unwrap();
-    assert_eq!(remote.payload, p);
-    assert_eq!(remote.updated_at, at);
+    assert_eq!((remote.payload, remote.update_time.as_str()), (p.clone(), t1.as_str()));
+    let t2 = sync::push(&ep, &cfg(), &session("id-u1"), &p, now(), &Precondition::UpdateTime(t1.clone())).unwrap();
+    assert_ne!(t1, t2);
+    assert!(fs.calls("PATCH")[1].path.contains("currentDocument.updateTime=2026-11-30T01%3A00%3A00.000001Z"), "updateTime 要編碼進網址");
+}
+
+#[test]
+fn a_stale_precondition_is_reported_not_overwritten() {
+    let fs = Fs::new();
+    let ep = fs.ep();
+    let t1 = fs.write_from_elsewhere(&payload(1.0));
+    let err = sync::push(&ep, &cfg(), &session("id-u1"), &payload(2.0), now(), &Precondition::Absent).unwrap_err();
+    assert_eq!(err, SyncError::Precondition, "文件已存在卻說要新建：409");
+    fs.write_from_elsewhere(&payload(3.0));
+    let err = sync::push(&ep, &cfg(), &session("id-u1"), &payload(2.0), now(), &Precondition::UpdateTime(t1)).unwrap_err();
+    assert_eq!(err, SyncError::Precondition, "版本不符：400 FAILED_PRECONDITION");
+    assert!(fs.stored_text().unwrap().contains("\"shares\": 3.0"), "別台的內容沒被蓋掉");
 }
 
 #[test]
 fn firestore_refusal_carries_status_and_message() {
-    let s = firestore();
-    let err = sync::pull(&endpoints(&s), &cfg(), &session("expired")).unwrap_err();
+    let fs = Fs::new();
+    let err = sync::pull(&fs.ep(), &cfg(), &session("expired")).unwrap_err();
     assert_eq!(err, SyncError::Firestore(403, "Missing or insufficient permissions.".into()));
-    let err = sync::push(&endpoints(&s), &cfg(), &session("expired"), &BackupPayload::default(), Utc::now()).unwrap_err();
+    let err = sync::push(&fs.ep(), &cfg(), &session("expired"), &BackupPayload::default(), Utc::now(), &Precondition::Absent).unwrap_err();
     assert!(matches!(err, SyncError::Firestore(403, _)));
 }
 
 #[test]
-fn newer_side_wins() {
-    let t = |h| Some(Utc.with_ymd_and_hms(2026, 11, 30, h, 0, 0).unwrap());
-    assert_eq!(sync::decide(t(1), None), Decision::Upload);
-    assert_eq!(sync::decide(None, t(1)), Decision::Download);
-    assert_eq!(sync::decide(t(1), t(2)), Decision::Download);
-    assert_eq!(sync::decide(t(2), t(1)), Decision::Upload);
-    assert_eq!(sync::decide(t(2), t(2)), Decision::Same);
-    let mut p = BackupPayload::default();
-    p.exported_at = "2026-11-30T09:00:00+08:00".into();
-    assert_eq!(sync::local_updated(&p), t(1), "台北 9 點＝UTC 1 點");
+fn the_fake_enforces_even_segment_paths_like_real_firestore() {
+    let fs = Fs::new();
+    let url = |rel: &str| format!("{}{}{rel}", fs.server.base, DOCS_ROOT);
+    let auth = |r: ladder_core::net::Request| r.header("Authorization", "Bearer id-u1");
+    let get = ladder_core::net::send(&auth(ladder_core::net::Request::get(&url("users/u1/state")))).unwrap();
+    assert_eq!((get.status, get.body.as_slice()), (200, &b"{}"[..]), "奇數段是集合：200 空");
+    let patch = ladder_core::net::send(
+        &auth(ladder_core::net::Request::new("PATCH", &format!("{}?currentDocument.exists=false", url("users/u1/state")))).body("application/json", b"{}".to_vec()),
+    )
+    .unwrap();
+    assert_eq!(patch.status, 400);
+}
+
+#[test]
+fn decision_table_every_row() {
+    use Plan::*;
+    // (雲端 updateTime, syncBase, dirty) → 做什麼
+    let cases = [
+        (None, None, false, Upload),
+        (None, None, true, Upload),
+        (None, Some("a"), false, Upload),
+        (None, Some("a"), true, Upload),
+        (Some("a"), Some("a"), false, Nothing),
+        (Some("a"), Some("a"), true, Upload),
+        (Some("b"), Some("a"), false, Apply),
+        (Some("b"), Some("a"), true, Conflict),
+        (Some("a"), None, false, Apply),
+        (Some("a"), None, true, Conflict),
+    ];
+    for (remote, base, dirty, want) in cases {
+        assert_eq!(sync::plan(remote, base, dirty), want, "雲端 {remote:?}／base {base:?}／dirty {dirty}");
+    }
+}
+
+#[test]
+fn round_with_no_cloud_document_uploads_it_new() {
+    let fs = Fs::new();
+    let got = run(&fs, &payload(5.0), None, false).unwrap();
+    assert_eq!(got, Round::Uploaded { base: stamp(1) });
+    assert!(fs.calls("PATCH")[0].path.contains("currentDocument.exists=false"));
+    assert!(fs.stored_text().unwrap().contains("\"shares\": 5.0"));
+}
+
+#[test]
+fn round_same_version_and_clean_does_nothing() {
+    let fs = Fs::new();
+    let t = fs.write_from_elsewhere(&payload(1.0));
+    assert_eq!(run(&fs, &payload(9.0), Some(&t), false).unwrap(), Round::Nothing { base: t });
+    assert!(fs.calls("PATCH").is_empty(), "什麼都不做就不寫");
+}
+
+#[test]
+fn round_same_version_and_dirty_uploads_against_the_version_it_read() {
+    let fs = Fs::new();
+    let t = fs.write_from_elsewhere(&payload(1.0));
+    let got = run(&fs, &payload(9.0), Some(&t), true).unwrap();
+    assert_eq!(got, Round::Uploaded { base: stamp(2) });
+    assert!(fs.calls("PATCH")[0].path.contains("currentDocument.updateTime=2026-11-30T01%3A00%3A00.000001Z"));
+    assert!(fs.stored_text().unwrap().contains("\"shares\": 9.0"));
+}
+
+#[test]
+fn round_cloud_changed_and_local_clean_applies_the_cloud_copy() {
+    for base in [Some("old"), None] {
+        let fs = Fs::new();
+        let t = fs.write_from_elsewhere(&payload(7.0));
+        match run(&fs, &payload(9.0), base, false).unwrap() {
+            Round::Applied(r) => assert_eq!((r.payload.opening.shares, r.update_time), (7.0, t)),
+            other => panic!("{other:?}"),
+        }
+        assert!(fs.calls("PATCH").is_empty(), "套用雲端不寫雲端");
+    }
+}
+
+#[test]
+fn round_both_changed_is_left_for_the_user_and_nothing_is_written() {
+    for base in [Some("old"), None] {
+        let fs = Fs::new();
+        let t = fs.write_from_elsewhere(&payload(7.0));
+        match run(&fs, &payload(9.0), base, true).unwrap() {
+            Round::Conflict(r) => assert_eq!((r.payload.opening.shares, r.update_time), (7.0, t)),
+            other => panic!("{other:?}"),
+        }
+        assert!(fs.calls("PATCH").is_empty());
+        assert!(fs.stored_text().unwrap().contains("\"shares\": 7.0"), "雲端沒被蓋掉");
+    }
+}
+
+#[test]
+fn a_precondition_failure_reruns_the_round_and_never_overwrites_the_other_device() {
+    let fs = Fs::new();
+    let t = fs.write_from_elsewhere(&payload(1.0));
+    *fs.race.lock().unwrap() = 1;
+    match run(&fs, &payload(9.0), Some(&t), true).unwrap() {
+        Round::Conflict(r) => assert_ne!(r.update_time, t, "重跑讀到別台剛寫的版本，變成兩邊都改過"),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!((fs.calls("GET").len(), fs.calls("PATCH").len()), (2, 1), "先 GET、上傳被擋、整輪重跑再 GET");
+    assert!(!fs.stored_text().unwrap().contains("\"shares\": 9.0"));
+
+    let fs = Fs::new();
+    *fs.race.lock().unwrap() = 1;
+    let got = run(&fs, &payload(9.0), None, false).unwrap();
+    assert!(matches!(got, Round::Applied(_)), "新建被別台搶先：重跑後套用別台那份，{got:?}");
+}
+
+#[test]
+fn rerun_gives_up_after_three_rounds() {
+    let fs = Fs::new();
+    let t = fs.write_from_elsewhere(&payload(1.0));
+    *fs.always_conflict.lock().unwrap() = true;
+    assert_eq!(run(&fs, &payload(9.0), Some(&t), true).unwrap_err(), SyncError::Contended);
+    assert_eq!((fs.calls("GET").len(), fs.calls("PATCH").len()), (sync::MAX_ATTEMPTS, sync::MAX_ATTEMPTS));
+    assert_eq!(sync::MAX_ATTEMPTS, 3);
+}
+
+#[test]
+fn what_goes_to_the_cloud_always_carries_the_api_keys_even_when_the_backup_file_would_not() {
+    let fs = Fs::new();
+    let mut local = payload(5.0);
+    local.settings.finlab_token = "FAKE-FINLAB-TOKEN".into();
+    local.settings.fugle_api_key = "FAKE-FUGLE-KEY".into();
+    local.settings.include_token_in_backup = false;
+    assert!(ladder_core::backup::for_export(&local, "x").settings.finlab_token.is_empty(), "匯出檔照開關拿掉 token");
+    run(&fs, &local, None, true).unwrap();
+    let cloud = ladder_core::backup::parse(fs.stored_text().unwrap().as_bytes()).unwrap();
+    assert_eq!((cloud.settings.finlab_token.as_str(), cloud.settings.fugle_api_key.as_str()), ("FAKE-FINLAB-TOKEN", "FAKE-FUGLE-KEY"));
+    assert!(!fs.stored_text().unwrap().contains("refresh"), "refreshToken 不上傳");
+}
+
+#[test]
+fn applying_the_cloud_copy_keeps_local_keys_when_the_cloud_ones_are_empty_and_takes_non_empty_ones() {
+    let mut local = payload(1.0);
+    local.settings.finlab_token = "FAKE-LOCAL-FINLAB".into();
+    local.settings.fugle_api_key = "FAKE-LOCAL-FUGLE".into();
+    local.settings.firebase_email = "me@gmail.com".into();
+    let mut cloud = payload(2.0);
+    cloud.settings.firebase_email = "other@gmail.com".into();
+    let merged = sync::keep_local_secrets(cloud.clone(), &local);
+    assert_eq!(
+        (merged.settings.finlab_token.as_str(), merged.settings.fugle_api_key.as_str(), merged.settings.firebase_email.as_str(), merged.opening.shares),
+        ("FAKE-LOCAL-FINLAB", "FAKE-LOCAL-FUGLE", "me@gmail.com", 2.0),
+        "雲端金鑰空的：保留這台的"
+    );
+    cloud.settings.finlab_token = "FAKE-CLOUD-FINLAB".into();
+    cloud.settings.fugle_api_key = "FAKE-CLOUD-FUGLE".into();
+    let merged = sync::keep_local_secrets(cloud, &local);
+    assert_eq!((merged.settings.finlab_token.as_str(), merged.settings.fugle_api_key.as_str()), ("FAKE-CLOUD-FINLAB", "FAKE-CLOUD-FUGLE"), "雲端有金鑰就用雲端的");
+}
+
+#[test]
+fn sync_state_derives_the_first_dirty_from_whether_the_machine_has_data() {
+    let fresh = BackupPayload::default();
+    let mut used = BackupPayload::default();
+    used.trades.push(ladder_core::model::Trade {
+        id: "t".into(),
+        date: chrono::NaiveDate::from_ymd_opt(2026, 11, 21).unwrap(),
+        side: ladder_core::model::Side::Buy,
+        shares: 1.0,
+        price: 1.0,
+        fee: None,
+        tax: None,
+        kind: ladder_core::model::TradeKind::Manual,
+        signal_date: None,
+        signal_close: 0.0,
+        note: String::new(),
+    });
+    let mut deposit_only = BackupPayload::default();
+    deposit_only.cash_moves.push(ladder_core::model::CashMove { date: chrono::NaiveDate::from_ymd_opt(2026, 11, 25).unwrap(), amount: 1.0, note: String::new() });
+    let mut opened = BackupPayload::default();
+    opened.opening.cash = 10.0;
+    let s = sync::SyncState::default();
+    assert!(!s.is_dirty(&fresh), "新機器（連設定都沒碰）不算改過");
+    for p in [&used, &deposit_only, &opened] {
+        assert!(s.is_dirty(p), "已經用過、後來才登入的機器算改過");
+    }
+    let known = sync::SyncState { dirty: Some(false), ..Default::default() };
+    assert!(!known.is_dirty(&used), "記過的值優先");
+}
+
+#[test]
+fn sync_state_persists_and_a_finished_round_clears_dirty_and_keeps_the_base() {
+    let dir = common::tempdir();
+    let path = dir.path().join("sync-state.json");
+    assert_eq!(sync::SyncState::load(&path), sync::SyncState::default());
+    let mut s = sync::SyncState::default();
+    s.mark_dirty();
+    s.synced("v1".into(), now(), sync::Dir::ToCloud);
+    s.save(&path).unwrap();
+    let back = sync::SyncState::load(&path);
+    assert_eq!((back.base.as_deref(), back.dirty, back.last_dir), (Some("v1"), Some(false), Some(sync::Dir::ToCloud)));
+    let mut again = back;
+    again.synced(String::new(), now(), sync::Dir::NoChange);
+    assert_eq!(again.base.as_deref(), Some("v1"), "沒有新版本資訊就沿用舊的");
+    std::fs::write(&path, b"garbage").unwrap();
+    assert_eq!(sync::SyncState::load(&path), sync::SyncState::default());
 }
 
 #[test]

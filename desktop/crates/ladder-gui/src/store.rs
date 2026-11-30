@@ -16,6 +16,8 @@ pub struct Paths {
     /// Google 登入後的 Firebase refreshToken（DPAPI 加密）。
     pub firebase_session: PathBuf,
     pub gui_state: PathBuf,
+    /// 這台的同步記錄（雲端版本、dirty），不進備份。
+    pub sync_state: PathBuf,
     /// 自動備份與匯入前的備份放這個資料夾。
     pub backup: PathBuf,
 }
@@ -31,6 +33,7 @@ impl Paths {
                 update_state: d.join("update-state.json"),
                 firebase_session: d.join("firebase-session.bin"),
                 gui_state: d.join("gui-state.json"),
+                sync_state: d.join("sync-state.json"),
                 backup: d.join("backup").join("backup.json"),
             },
             None => Paths {
@@ -40,6 +43,7 @@ impl Paths {
                 update_state: paths::update_state(),
                 firebase_session: paths::firebase_session(),
                 gui_state: paths::app_dir().join("gui-state.json"),
+                sync_state: paths::sync_state(),
                 backup: paths::backup_file(),
             },
         }
@@ -57,8 +61,6 @@ pub struct GuiState {
     /// FinLab 最後一次回報的額度（MB）。
     pub quota: Option<f64>,
     pub limit_size: Option<f64>,
-    /// 「上次同步 11-29 23:10（這台→雲端）」。
-    pub last_sync: Option<String>,
 }
 
 impl GuiState {
@@ -79,7 +81,7 @@ mod tests {
     fn data_dir_keeps_everything_inside_it() {
         let dir = Path::new(r"C:\tmp\demo");
         let p = Paths::new(Some(dir));
-        for f in [&p.state, &p.market, &p.update_state, &p.firebase_session, &p.gui_state, &p.backup] {
+        for f in [&p.state, &p.market, &p.update_state, &p.firebase_session, &p.gui_state, &p.sync_state, &p.backup] {
             assert!(f.starts_with(dir), "{}", f.display());
         }
         assert_eq!(p.backup_dir(), dir.join("backup"));
@@ -89,7 +91,7 @@ mod tests {
     fn gui_state_survives_a_round_trip_and_tolerates_garbage() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("gui-state.json");
-        let s = GuiState { quota: Some(143.0), last_sync: Some("11-29 23:10（這台→雲端）".into()), ..GuiState::default() };
+        let s = GuiState { quota: Some(143.0), limit_size: Some(5000.0), ..GuiState::default() };
         s.save(&path).unwrap();
         assert_eq!(GuiState::load(&path), s);
         std::fs::write(&path, b"not json").unwrap();

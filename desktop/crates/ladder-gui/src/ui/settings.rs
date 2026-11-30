@@ -271,7 +271,7 @@ fn backup(app: &mut App, ui: &mut Ui, p: &Palette) -> bool {
     let path = app.paths.backup.display().to_string();
     let s = &mut app.st.settings;
     widgets::setting(ui, "自動備份到檔案", &format!("每次改設定就寫到 {path}"), |ui| c |= widgets::switch(ui, &mut s.auto_backup, true).changed());
-    widgets::setting(ui, "備份含 FinLab token", "關掉的話換電腦要重貼 token", |ui| c |= widgets::switch(ui, &mut s.include_token_in_backup, true).changed());
+    widgets::setting(ui, "備份含 FinLab token", "只管匯出檔與自動備份檔；Google 同步一律會帶金鑰", |ui| c |= widgets::switch(ui, &mut s.include_token_in_backup, true).changed());
     let mut export = false;
     let mut import = false;
     ui.horizontal(|ui| {
@@ -291,7 +291,7 @@ fn backup(app: &mut App, ui: &mut Ui, p: &Palette) -> bool {
     widgets::divider(ui);
     let has_bundled = app.bundled.is_some();
     let s = &mut app.st.settings;
-    widgets::setting(ui, "Firebase 同步", "改了設定就上傳、開程式時下載一次；同一個 Google 帳號的手機與電腦共用一份", |ui| {
+    widgets::setting(ui, "Firebase 同步", "開著而且登入了，才會自動同步；同一個 Google 帳號的手機與電腦共用一份", |ui| {
         c |= widgets::switch(ui, &mut s.firebase_sync, true).changed();
     });
     widgets::setting(ui, "專案 ID", "Firebase 主控台的專案 ID", |ui| {
@@ -303,12 +303,25 @@ fn backup(app: &mut App, ui: &mut Ui, p: &Palette) -> bool {
         c |= widgets::field(ui, &mut s.firebase_api_key, hint, 220.0, true).changed();
     });
     google_account(app, ui);
-    let status = app.gui.last_sync.as_ref().map(|s| format!("上次同步 {s}")).unwrap_or_else(|| "還沒同步過".into());
-    ui.label(text(status, 13.0, p.on_surface_variant));
+    let conflict = app.sync_conflict.is_some();
+    let status = app.sync_status();
+    ui.horizontal(|ui| {
+        ui.label(text(status, 13.0, if conflict { p.orange } else { p.on_surface_variant }));
+        if conflict && widgets::button(ui, ButtonKind::Tonal, None, "選一份…", true).clicked() {
+            app.open_sync_conflict();
+        }
+    });
     if let Some(m) = app.sync_msg.clone() {
         super::status_line(ui, p, &m);
     }
-    wrap(ui, text("同步的是同一份備份檔。兩邊都改過時以較新的為準，會先問你。", 12.5, p.on_surface_variant));
+    wrap(
+        ui,
+        text(
+            "登入同一個 Google 帳號的手機與電腦會自動同步同一份資料：打開 App、每 5 分鐘、你改了東西之後都會同步。兩台在同步之前都改過時，不會自動蓋掉，會請你選一份。",
+            12.5,
+            p.on_surface_variant,
+        ),
+    );
     c
 }
 

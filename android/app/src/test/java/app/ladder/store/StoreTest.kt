@@ -206,4 +206,77 @@ class StoreTest {
     s.updateSettings { it.copy(updateMinute = 6) }
     assertEquals(1, calls)
   }
+
+  @Test fun `dirty：使用者改任何內容就設，匯入也算，套用雲端與登入不算，同樣的值不算`() {
+    val s = newStore(tmp.newFolder())
+    assertFalse(s.sync.value.dirty)
+    s.updateSettings { it.copy(updateMinute = s.settings.value.updateMinute) }
+    assertFalse("設成同一個值不算改", s.sync.value.dirty)
+    s.setSession("me@example.com", "uid-1", "rt")
+    assertFalse("登入不算改", s.sync.value.dirty)
+    s.applyBackup(s.toBackup().copy(opening = Opening(shares = 5.0)), ChangeOrigin.SYNC)
+    assertFalse("套用雲端不算改", s.sync.value.dirty)
+
+    for ((name, change) in listOf<Pair<String, (app.ladder.store.Store) -> Unit>>(
+      "設定" to { it.updateSettings { st -> st.copy(updateMinute = 7) } },
+      "規則" to { it.setRules(Rules(dropPct = 0.15)) },
+      "期初" to { it.setOpening(Opening(shares = 1.0)) },
+      "成交" to { it.upsertTrade(trade) },
+      "入金" to { it.addCashMove(CashMove("2026-11-25", 1.0, "")) },
+    )) {
+      val t = newStore(tmp.newFolder())
+      change(t)
+      assertTrue(name, t.sync.value.dirty)
+    }
+    val imp = newStore(tmp.newFolder())
+    imp.applyBackup(imp.toBackup().copy(opening = Opening(shares = 2.0)), ChangeOrigin.IMPORT)
+    assertTrue("匯入算使用者改的", imp.sync.value.dirty)
+  }
+
+  @Test fun `markSynced：記下 base 與 uid，清 dirty；期間又改過就維持 dirty；重開讀得回`() {
+    val dir = tmp.newFolder()
+    val s = newStore(dir)
+    val seq = s.changeCount()
+    s.setOpening(Opening(shares = 1.0))
+    s.markSynced("uid-1", "2026-11-30T09:00:01.123456Z", s.changeCount(), SyncDirection.UP)
+    assertFalse(s.sync.value.dirty)
+
+    val early = s.changeCount()
+    s.setOpening(Opening(shares = 2.0))
+    s.markSynced("uid-1", "2026-11-30T09:00:02Z", early, SyncDirection.UP)
+    assertTrue("同步開始之後使用者又改了", s.sync.value.dirty)
+    assertTrue(seq < s.changeCount())
+
+    val again = newStore(dir)
+    assertEquals("2026-11-30T09:00:02Z", again.sync.value.syncBase)
+    assertEquals("uid-1", again.sync.value.baseUid)
+    assertTrue(again.sync.value.dirty)
+  }
+
+  @Test fun `hasUserContent：只有期初、成交、入金出金算，改設定不算`() {
+    val s = newStore(tmp.newFolder())
+    s.updateSettings { it.copy(finlabToken = "fake") }
+    assertFalse(s.hasUserContent())
+    s.addCashMove(CashMove("2026-11-25", 1.0, ""))
+    assertTrue(s.hasUserContent())
+  }
+
+  @Test fun `雲端那份帶空金鑰時保留這台的；雲端有金鑰就換成雲端的`() {
+    val s = newStore(tmp.newFolder())
+    s.updateSettings { it.copy(finlabToken = "fake-local", fugleApiKey = "fake-local-fugle") }
+    val blank = s.toBackup().let { it.copy(settings = it.settings.copy(finlabToken = "", fugleApiKey = "")) }
+    s.applyBackup(blank, ChangeOrigin.SYNC)
+    assertEquals("fake-local", s.settings.value.finlabToken)
+    assertEquals("fake-local-fugle", s.settings.value.fugleApiKey)
+    s.applyBackup(blank.copy(settings = blank.settings.copy(finlabToken = "fake-cloud")), ChangeOrigin.SYNC)
+    assertEquals("fake-cloud", s.settings.value.finlabToken)
+  }
+
+  @Test fun `toBackup：匯出檔看 includeTokenInBackup，雲端那份一律帶金鑰`() {
+    val s = newStore(tmp.newFolder())
+    s.updateSettings { it.copy(includeTokenInBackup = false, finlabToken = "fake-t", fugleApiKey = "fake-f") }
+    assertEquals("", s.toBackup().settings.finlabToken)
+    assertEquals("fake-t", s.toBackup(forCloud = true).settings.finlabToken)
+    assertEquals("fake-f", s.toBackup(forCloud = true).settings.fugleApiKey)
+  }
 }

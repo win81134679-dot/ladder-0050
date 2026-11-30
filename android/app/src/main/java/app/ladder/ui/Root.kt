@@ -64,13 +64,12 @@ fun LadderRoot(model: AppModel, initial: Screen = Screen.HOME) {
       Screen.SETTINGS -> SettingsScreen(model)
     }
   }
-  val auto by model.autoSync.pendingConflict.collectAsStateWithLifecycle()
-  val manual by model.manualConflict.collectAsStateWithLifecycle()
-  (manual ?: auto)?.let { c ->
-    ConflictDialog(c) { keepRemote ->
-      model.autoSync.clearConflict()
-      model.setManualConflict(null)
-      model.scope.launch { runCatching { model.sync.resolve(c, keepRemote) } }
+  val pending by model.autoSync.pendingConflict.collectAsStateWithLifecycle()
+  val open by model.conflictOpen.collectAsStateWithLifecycle()
+  pending?.takeIf { open }?.let { c ->
+    ConflictDialog(c, onClose = { model.openConflict(false) }) { keepRemote ->
+      model.openConflict(false)
+      model.scope.launch { model.autoSync.resolve(c, keepRemote) }
     }
   }
 }
@@ -100,15 +99,15 @@ private val WHEN: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm")
 
 private fun local(i: Instant): String = i.atZone(app.ladder.quote.IntradayQuote.TAIPEI).format(WHEN)
 
-/** 雲端比這台新：問要哪一份。兩邊各列改動時間，選了才寫。 */
+/** 這台跟雲端都改過：問要哪一份。兩邊各列改動時間，選了才寫；點外面或返回只是先關掉，狀態列還會留著「選一份」。 */
 @Composable
-fun ConflictDialog(c: SyncOutcome.Conflict, onChoose: (keepRemote: Boolean) -> Unit) {
+fun ConflictDialog(c: SyncOutcome.Conflict, onClose: () -> Unit = {}, onChoose: (keepRemote: Boolean) -> Unit) {
   AlertDialog(
-    onDismissRequest = { },
-    title = { Text("雲端有比較新的資料") },
+    onDismissRequest = onClose,
+    title = { Text("這台跟雲端都改過") },
     text = {
       Column {
-        Text("另一台在 ${local(c.remoteUpdatedAt)} 改過，這台最後一次改是 ${local(c.localUpdatedAt)}。")
+        Text("雲端那份最後改動在 ${local(c.remoteUpdatedAt)}，這台最後一次改是 ${local(c.localUpdatedAt)}。")
         Text("用雲端的：這台先另存一份 backup.before-sync.json 再換成雲端那份。用這台的：蓋過雲端。")
       }
     },

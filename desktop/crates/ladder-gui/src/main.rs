@@ -3,6 +3,7 @@
 
 mod app;
 mod args;
+mod autosync;
 mod demo;
 mod errors;
 mod fmt;

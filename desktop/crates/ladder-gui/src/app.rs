@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use chrono::{NaiveDate, NaiveDateTime, Utc};
 use eframe::egui;
 use ladder_core::engine;
 use ladder_core::finlab::{self, MarketReport, Signed};
@@ -14,11 +14,12 @@ use ladder_core::ledger::{self, LedgerError, Position};
 use ladder_core::model::{Account, BackupPayload, Bar, NextStep, PendingBuy, RefMode, TradeKind};
 use ladder_core::quote::{self, Quote};
 use ladder_core::oauth::{self, GoogleClient};
-use ladder_core::sync::{self, BundledFirebase, Decision, Session, SyncError};
+use ladder_core::sync::{self, BundledFirebase, Session, SyncError};
 use ladder_core::update::{self, Available};
 use ladder_core::{backup, model};
 
 use crate::args::{Args, Demo, Page};
+use crate::autosync::{self, Auto};
 use crate::errors;
 use crate::forms::{CashForm, OpeningForm, TradeForm};
 use crate::history::{self, Series};
@@ -56,8 +57,8 @@ pub enum Dialog {
     Cash(CashForm),
     Opening(OpeningForm),
     Import { from: PathBuf, payload: Box<BackupPayload> },
-    /// 雲端比本機新：要用哪一份。
-    SyncConflict { remote: Box<BackupPayload>, remote_at: DateTime<Utc> },
+    /// 這台跟雲端都改過：要用哪一份。
+    SyncConflict(Box<sync::Remote>),
 }
 
 pub struct Toast {
@@ -71,29 +72,34 @@ pub enum Undo {
     CashMove(usize, model::CashMove),
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum SyncOp {
-    /// 「用 Google 登入」：開瀏覽器登入，存下 refreshToken，接著照「立即同步」做一次。
+    /// 「用 Google 登入」：開瀏覽器登入，存下 refreshToken，接著跑一輪。
     SignIn,
-    /// 「立即同步」：先讀雲端，雲端比較新就問。
-    Manual,
-    /// 「從雲端還原」與啟動時：雲端那份直接套用（`only_if_newer` 時只在比本機新才套用）。
-    Pull { only_if_newer: bool },
-    /// 本機改了之後，或衝突時選「用這台的」。
-    Push,
+    /// 一輪同步（決策表）。`auto`＝自動觸發的（失敗時狀態列寫「會再試」）。
+    Round { auto: bool },
+    /// 「從雲端還原」：不管 dirty，雲端那份直接套用。
+    Restore,
+    /// 衝突時選「用這台的」：只在雲端還是 `over` 那一版時蓋掉。
+    Overwrite { over: String },
 }
 
 enum SyncDone {
-    Uploaded(DateTime<Utc>),
-    Apply(Box<BackupPayload>, DateTime<Utc>),
-    Conflict(Box<BackupPayload>, DateTime<Utc>),
-    Nothing(String),
+    Uploaded { base: String },
+    Nothing { base: String },
+    Apply(Box<sync::Remote>),
+    Conflict(Box<sync::Remote>),
+    /// 還原時雲端沒有文件。
+    NoCloudDoc,
 }
 
 /// 背景同步做完回來的：剛用 Google 登入成功時帶 email（之後的同步失敗也算已登入）。
 struct SyncOutcome {
     email: Option<String>,
     result: Result<SyncDone, String>,
+    op: SyncOp,
+    /// 開工時的修改序號；做完時序號變了，代表途中使用者又改了東西。
+    seq: u64,
 }
 
 /// 背景執行緒需要的全部東西（不借 `App`）。
@@ -103,11 +109,12 @@ struct SyncJob {
     client: Option<GoogleClient>,
     token_file: PathBuf,
     local: BackupPayload,
-    local_at: Option<DateTime<Utc>>,
+    base: Option<String>,
+    dirty: bool,
     cancel: Arc<AtomicBool>,
 }
 
-fn run_sync(job: SyncJob, email: &mut Option<String>) -> Result<SyncDone, String> {
+fn run_sync(job: &SyncJob, email: &mut Option<String>) -> Result<SyncDone, String> {
     let ep = sync::Endpoints::default();
     let err = |e: SyncError| errors::sync(&e);
     let session: Session = match job.op {
@@ -121,27 +128,25 @@ fn run_sync(job: SyncJob, email: &mut Option<String>) -> Result<SyncDone, String
         }
         _ => sync::resume(&ep, &job.cfg, &job.token_file).map_err(err)?,
     };
-    let upload = |local: &BackupPayload| -> Result<SyncDone, String> {
-        let now = Utc::now();
-        sync::push(&ep, &job.cfg, &session, local, now).map_err(err)?;
-        Ok(SyncDone::Uploaded(now))
-    };
-    match job.op {
-        SyncOp::Push => upload(&job.local),
-        SyncOp::SignIn | SyncOp::Manual => {
-            let remote = sync::pull(&ep, &job.cfg, &session).map_err(err)?;
-            match (sync::decide(job.local_at, remote.as_ref().map(|r| r.updated_at)), remote) {
-                (Decision::Download, Some(r)) => Ok(SyncDone::Conflict(Box::new(r.payload), r.updated_at)),
-                _ => upload(&job.local),
-            }
+    match &job.op {
+        SyncOp::SignIn | SyncOp::Round { .. } => {
+            let r = sync::round(&ep, &job.cfg, &session, &job.local, job.base.as_deref(), job.dirty, Utc::now()).map_err(err)?;
+            Ok(match r {
+                sync::Round::Nothing { base } => SyncDone::Nothing { base },
+                sync::Round::Uploaded { base } => SyncDone::Uploaded { base },
+                sync::Round::Applied(r) => SyncDone::Apply(Box::new(r)),
+                sync::Round::Conflict(r) => SyncDone::Conflict(Box::new(r)),
+            })
         }
-        SyncOp::Pull { only_if_newer } => match sync::pull(&ep, &job.cfg, &session).map_err(err)? {
-            None => Ok(SyncDone::Nothing("雲端還沒有資料：先按「立即同步」上傳".into())),
-            Some(r) if only_if_newer && sync::decide(job.local_at, Some(r.updated_at)) != Decision::Download => {
-                Ok(SyncDone::Nothing("雲端沒有比較新".into()))
-            }
-            Some(r) => Ok(SyncDone::Apply(Box::new(r.payload), r.updated_at)),
-        },
+        SyncOp::Restore => Ok(match sync::pull(&ep, &job.cfg, &session).map_err(err)? {
+            None => SyncDone::NoCloudDoc,
+            Some(r) => SyncDone::Apply(Box::new(r)),
+        }),
+        SyncOp::Overwrite { over } => {
+            let pre = sync::Precondition::UpdateTime(over.clone());
+            let base = sync::push(&ep, &job.cfg, &session, &job.local, Utc::now(), &pre).map_err(err)?;
+            Ok(SyncDone::Uploaded { base })
+        }
     }
 }
 
@@ -187,7 +192,11 @@ pub struct App {
     pub finlab_test_msg: Option<(bool, String)>,
     sync_task: Option<Task<(), SyncOutcome>>,
     sync_cancel: Arc<AtomicBool>,
-    sync_push_at: Option<Instant>,
+    pub sync_state: sync::SyncState,
+    edit_seq: u64,
+    auto: Auto,
+    /// 兩邊都改過、等使用者選一份（不在背景跳對話框）。
+    pub sync_conflict: Option<Box<sync::Remote>>,
     pub sync_msg: Option<(bool, String)>,
     /// exe 旁的 `firebase.json`（啟動時讀一次；示範模式用假的）。
     pub bundled: Option<BundledFirebase>,
@@ -205,13 +214,9 @@ pub struct App {
     quitting: bool,
 }
 
-/// 匯入或套用雲端那份時留下這台自己的：沒帶 FinLab token 就用這台的；登入的 Google 帳號（顯示用）一律是這台的。
-pub fn merge_token(mut incoming: BackupPayload, local: &BackupPayload) -> BackupPayload {
-    if incoming.settings.finlab_token.is_empty() {
-        incoming.settings.finlab_token = local.settings.finlab_token.clone();
-    }
-    incoming.settings.firebase_email = local.settings.firebase_email.clone();
-    incoming
+/// 匯入或套用雲端那份時留下這台自己的金鑰與登入帳號（規則在 `sync::keep_local_secrets`）。
+pub fn merge_token(incoming: BackupPayload, local: &BackupPayload) -> BackupPayload {
+    sync::keep_local_secrets(incoming, local)
 }
 
 pub fn has_ledger(st: &BackupPayload) -> bool {
@@ -264,6 +269,10 @@ impl App {
                 (BundledFirebase::load_beside_exe(), paths.firebase_session.exists())
             }
         };
+        let sync_state = match args.demo {
+            Some(which) => crate::demo::sync_state(which),
+            None => sync::SyncState::load(&paths.sync_state),
+        };
         let mut app = App {
             ctx,
             paths,
@@ -291,7 +300,10 @@ impl App {
             finlab_test_msg: None,
             sync_task: None,
             sync_cancel: Arc::new(AtomicBool::new(false)),
-            sync_push_at: None,
+            sync_state,
+            edit_seq: 0,
+            auto: Auto::default(),
+            sync_conflict: None,
             sync_msg: None,
             bundled,
             signed_in,
@@ -347,9 +359,6 @@ impl App {
     }
 
     fn start_up(&mut self) {
-        if self.st.settings.firebase_sync && self.signed_in {
-            self.start_sync(SyncOp::Pull { only_if_newer: true });
-        }
         let us = update::State::load(&self.paths.update_state);
         if self.st.settings.auto_check_update && us.due(Utc::now()) {
             self.check_update();
@@ -377,15 +386,34 @@ impl App {
         self.d = Derived { position, next: Some(next), ref_info, sim: Some(sim), mine };
     }
 
-    /// 改了任何會進備份的東西就叫這個：蓋上修改時間、重算、稍後寫檔（連續拖動數字時不每一格都寫）。
+    /// 使用者改了會進備份的內容：蓋上修改時間、重算、稍後寫檔（連續拖動數字時不每一格都寫），
+    /// 並記成「上次同步之後改過」、5 秒後自動同步一輪。
     pub fn changed(&mut self) {
+        self.sync_state.mark_dirty();
+        self.edit_seq += 1;
+        self.auto.note_edit(Instant::now());
+        self.touch();
+    }
+
+    /// 不算使用者改內容的寫入（登出清掉 email）：存檔，但不影響同步。
+    fn touch(&mut self) {
         self.st.exported_at = backup::now_iso();
         self.recompute();
         self.dirty_since = Some(Instant::now());
     }
 
+    fn save_sync_state(&mut self) {
+        if !self.online() {
+            return;
+        }
+        if let Err(e) = self.sync_state.save(&self.paths.sync_state) {
+            self.save_error = Some(e.to_string());
+        }
+    }
+
     fn save_now(&mut self) {
         self.dirty_since = None;
+        self.save_sync_state();
         let r = backup::save(&self.paths.state, &self.st).and_then(|_| {
             if self.st.settings.auto_backup {
                 backup::save(&self.paths.backup, &backup::for_export(&self.st, &self.st.exported_at))
@@ -394,9 +422,6 @@ impl App {
             }
         });
         self.save_error = r.err().map(|e| e.to_string());
-        if self.online() && self.st.settings.firebase_sync && self.signed_in {
-            self.sync_push_at = Some(Instant::now() + Duration::from_secs(3));
-        }
     }
 
     fn save_gui(&mut self) {
@@ -526,22 +551,44 @@ impl App {
             return;
         }
         self.signed_in = false;
-        self.sync_push_at = None;
+        self.sync_conflict = None;
+        // 下次可能登別的 Google 帳號：舊帳號雲端的版本不能拿來比（Android 是 base 綁 uid，效果相同）
+        self.sync_state.base = None;
+        self.save_sync_state();
         self.st.settings.firebase_email.clear();
-        self.changed();
+        self.touch();
         self.sync_msg = Some((true, "已登出；這台不再同步，雲端那份還在".into()));
     }
 
+    /// 「立即同步」：馬上跑一輪。
     pub fn sync_now(&mut self) {
-        self.start_sync(SyncOp::Manual);
+        self.start_sync(SyncOp::Round { auto: false });
     }
 
     pub fn restore_from_cloud(&mut self) {
-        self.start_sync(SyncOp::Pull { only_if_newer: false });
+        self.start_sync(SyncOp::Restore);
     }
 
-    pub fn push_to_cloud(&mut self) {
-        self.start_sync(SyncOp::Push);
+    /// 兩邊都改過、使用者按「選一份」：用現有的比對對話框。
+    pub fn open_sync_conflict(&mut self) {
+        if let Some(r) = self.sync_conflict.clone() {
+            self.dialog = Some(Dialog::SyncConflict(r));
+        }
+    }
+
+    /// 對話框選「用這台的」：只在雲端還是使用者看到的那一版時蓋掉。
+    pub fn overwrite_cloud(&mut self, seen: &sync::Remote) {
+        self.sync_conflict = None;
+        self.start_sync(SyncOp::Overwrite { over: seen.update_time.clone() });
+    }
+
+    /// Firebase 同步開著、這台登入了。
+    pub fn auto_sync_on(&self) -> bool {
+        self.online() && self.st.settings.firebase_sync && self.signed_in
+    }
+
+    pub fn sync_status(&self) -> String {
+        autosync::status_text(self.auto_sync_on(), self.sync_conflict.is_some(), &self.sync_state, self.now().date())
     }
 
     fn start_sync(&mut self, op: SyncOp) {
@@ -564,21 +611,76 @@ impl App {
         }
         self.sync_cancel = Arc::new(AtomicBool::new(false));
         self.signing_in = sign_in;
-        self.sync_msg = None;
+        if !matches!(op, SyncOp::Round { auto: true }) {
+            self.sync_msg = None;
+        }
+        self.auto.started(Instant::now());
+        let seq = self.edit_seq;
         let job = SyncJob {
-            op,
+            op: op.clone(),
             cfg,
             client,
             token_file: self.paths.firebase_session.clone(),
-            local: backup::for_export(&self.st, &self.st.exported_at),
-            local_at: sync::local_updated(&self.st),
+            local: sync::for_sync(&self.st, &self.st.exported_at),
+            base: self.sync_state.base.clone(),
+            dirty: self.sync_state.is_dirty(&self.st),
             cancel: self.sync_cancel.clone(),
         };
         self.sync_task = Some(task::spawn(&self.ctx, move |_| {
             let mut email = None;
-            let result = run_sync(job, &mut email);
-            SyncOutcome { email, result }
+            let result = run_sync(&job, &mut email);
+            SyncOutcome { email, result, op, seq }
         }));
+    }
+
+    /// 背景那一輪做完了。途中使用者又改了東西（`seq` 變了）時，不套用雲端那份、也不清 dirty，下一輪再說。
+    fn finish_sync(&mut self, out: SyncOutcome) {
+        self.signing_in = false;
+        self.signed_in = self.paths.firebase_session.exists();
+        if let Some(email) = out.email {
+            self.st.settings.firebase_email = email;
+            self.st.settings.firebase_sync = true;
+            self.write_files();
+        }
+        let untouched = out.seq == self.edit_seq;
+        let now = Utc::now();
+        let auto = matches!(out.op, SyncOp::Round { auto: true });
+        match out.result {
+            Ok(SyncDone::Uploaded { base }) => {
+                self.sync_conflict = None;
+                self.sync_state.synced(base, now, sync::Dir::ToCloud);
+                self.after_round(untouched);
+                self.sync_msg = (!auto).then(|| (true, "已同步".to_string()));
+            }
+            Ok(SyncDone::Nothing { base }) => {
+                self.sync_conflict = None;
+                self.sync_state.synced(base, now, sync::Dir::NoChange);
+                self.after_round(untouched);
+                self.sync_msg = (!auto).then(|| (true, "雲端跟這台一致".to_string()));
+            }
+            Ok(SyncDone::Apply(remote)) if untouched => {
+                self.sync_conflict = None;
+                self.apply_remote(*remote);
+            }
+            Ok(SyncDone::Apply(_)) => {}
+            Ok(SyncDone::Conflict(remote)) => {
+                self.sync_conflict = Some(remote);
+                self.sync_msg = None;
+            }
+            Ok(SyncDone::NoCloudDoc) => self.sync_msg = Some((true, "雲端還沒有資料：先按「立即同步」上傳".into())),
+            Err(e) => {
+                let cancelled = e == errors::SIGN_IN_CANCELLED;
+                self.sync_msg = Some((cancelled, if auto { autosync::auto_failure(&e) } else { e }));
+            }
+        }
+    }
+
+    /// 一輪成功之後：存同步記錄；做的時候使用者又改了東西，dirty 要留著。
+    fn after_round(&mut self, untouched: bool) {
+        if !untouched {
+            self.sync_state.mark_dirty();
+        }
+        self.save_sync_state();
     }
 
     /// 只寫狀態檔與自動備份，不蓋修改時間、不排上傳（登入、套用雲端那份之後用）。
@@ -594,17 +696,18 @@ impl App {
     }
 
     /// 套用雲端或匯入的那一份：先把現在的寫一份到旁邊。
-    pub fn apply_remote(&mut self, payload: BackupPayload, at: DateTime<Utc>) {
+    pub fn apply_remote(&mut self, remote: sync::Remote) {
         if let Err(e) = sync::keep_before_sync(&self.paths.app_dir, &self.st) {
             self.sync_msg = Some((false, errors::sync(&e)));
             return;
         }
-        self.st = merge_token(payload, &self.st);
+        self.st = merge_token(remote.payload, &self.st);
         self.recompute();
         self.dirty_since = None;
         self.write_files();
-        self.gui.last_sync = Some(format!("{}（雲端→這台）", at.with_timezone(&schedule::taipei()).format("%m-%d %H:%M")));
-        self.save_gui();
+        self.sync_conflict = None;
+        self.sync_state.synced(remote.update_time, Utc::now(), sync::Dir::FromCloud);
+        self.save_sync_state();
         self.sync_msg = Some((true, "已套用雲端那一份，原本的存成 backup.before-sync.json".into()));
     }
 
@@ -807,26 +910,9 @@ impl App {
         if let Some(t) = &mut self.sync_task {
             match t.poll() {
                 Poll::Running => {}
-                Poll::Done(SyncOutcome { email, result }) => {
+                Poll::Done(out) => {
                     self.sync_task = None;
-                    self.signing_in = false;
-                    self.signed_in = self.paths.firebase_session.exists();
-                    if let Some(email) = email {
-                        self.st.settings.firebase_email = email;
-                        self.st.settings.firebase_sync = true;
-                        self.write_files();
-                    }
-                    match result {
-                        Ok(SyncDone::Uploaded(at)) => {
-                            self.gui.last_sync = Some(format!("{}（這台→雲端）", at.with_timezone(&schedule::taipei()).format("%m-%d %H:%M")));
-                            self.save_gui();
-                            self.sync_msg = Some((true, "已同步".into()));
-                        }
-                        Ok(SyncDone::Apply(p, at)) => self.apply_remote(*p, at),
-                        Ok(SyncDone::Conflict(p, at)) => self.dialog = Some(Dialog::SyncConflict { remote: p, remote_at: at }),
-                        Ok(SyncDone::Nothing(m)) => self.sync_msg = Some((true, m)),
-                        Err(e) => self.sync_msg = Some((e == errors::SIGN_IN_CANCELLED, e)),
-                    }
+                    self.finish_sync(out);
                 }
                 Poll::Crashed => {
                     self.sync_task = None;
@@ -859,9 +945,16 @@ impl App {
         if self.dirty_since.is_some() {
             self.ctx.request_repaint_after(Duration::from_millis(750));
         }
-        if self.sync_push_at.is_some_and(|t| Instant::now() >= t) && self.sync_task.is_none() {
-            self.sync_push_at = None;
-            self.start_sync(SyncOp::Push);
+        if self.auto_sync_on() {
+            let at = Instant::now();
+            let focused = self.ctx.input(|i| i.viewport().focused).unwrap_or(true);
+            self.auto.observe_focus(at, focused);
+            if self.sync_task.is_none() && self.auto.due(at) {
+                self.start_sync(SyncOp::Round { auto: true });
+            }
+            if let Some(wait) = self.auto.wake_in(at) {
+                self.ctx.request_repaint_after(wait);
+            }
         }
         if self.online() {
             let s = &self.st.settings;
@@ -1018,6 +1111,100 @@ mod tests {
         assert!(!signed.st.settings.firebase_email.is_empty());
         let plain = open(Demo::Settings);
         assert!(!plain.signed_in && plain.google_client().is_some());
+    }
+
+    fn remote(shares: f64, version: &str) -> sync::Remote {
+        let mut p = BackupPayload::default();
+        p.opening.shares = shares;
+        sync::Remote { payload: p, updated_at: Utc::now(), update_time: version.into() }
+    }
+
+    fn outcome(app: &App, op: SyncOp, result: Result<SyncDone, String>) -> SyncOutcome {
+        SyncOutcome { email: None, result, op, seq: app.edit_seq }
+    }
+
+    #[test]
+    fn user_edits_mark_the_machine_dirty_but_signing_out_and_applying_the_cloud_copy_do_not() {
+        let mut app = app();
+        assert_eq!(app.sync_state.dirty, None);
+        app.touch();
+        assert_eq!(app.sync_state.dirty, None, "登出清 email 不算改內容");
+        app.changed();
+        assert_eq!(app.sync_state.dirty, Some(true));
+        let seq = app.edit_seq;
+        app.apply_remote(remote(7.0, "v9"));
+        assert_eq!((app.sync_state.dirty, app.sync_state.base.as_deref(), app.st.opening.shares), (Some(false), Some("v9"), 7.0), "套用雲端那份不算改");
+        assert_eq!(app.edit_seq, seq);
+        assert!(app.paths.app_dir.join("backup.before-sync.json").exists(), "套用前先留這台原本的");
+    }
+
+    #[test]
+    fn a_finished_upload_clears_dirty_only_when_nothing_was_edited_meanwhile() {
+        let mut app = app();
+        app.changed();
+        let out = outcome(&app, SyncOp::Round { auto: true }, Ok(SyncDone::Uploaded { base: "v2".into() }));
+        app.finish_sync(out);
+        assert_eq!((app.sync_state.dirty, app.sync_state.base.as_deref(), app.sync_state.last_dir), (Some(false), Some("v2"), Some(sync::Dir::ToCloud)));
+        assert!(app.sync_msg.is_none(), "自動的成功不吵人");
+
+        app.changed();
+        let started = outcome(&app, SyncOp::Round { auto: true }, Ok(SyncDone::Uploaded { base: "v3".into() }));
+        app.changed();
+        app.finish_sync(started);
+        assert_eq!((app.sync_state.dirty, app.sync_state.base.as_deref()), (Some(true), Some("v3")), "途中又改了：dirty 留著，base 照記");
+    }
+
+    #[test]
+    fn a_cloud_copy_that_arrives_after_a_local_edit_is_not_applied() {
+        let mut app = app();
+        app.changed();
+        let started = outcome(&app, SyncOp::Round { auto: true }, Ok(SyncDone::Apply(Box::new(remote(7.0, "v5")))));
+        app.st.opening.shares = 3.0;
+        app.changed();
+        app.finish_sync(started);
+        assert_eq!(app.st.opening.shares, 3.0, "不蓋掉剛改的");
+        assert_eq!(app.sync_state.dirty, Some(true));
+    }
+
+    #[test]
+    fn applying_the_cloud_copy_keeps_this_machines_empty_keys() {
+        let mut app = app();
+        app.st.settings.finlab_token = "FAKE-TOKEN".into();
+        app.st.settings.fugle_api_key = "FAKE-FUGLE".into();
+        let out = outcome(&app, SyncOp::Round { auto: true }, Ok(SyncDone::Apply(Box::new(remote(7.0, "v5")))));
+        app.finish_sync(out);
+        assert_eq!((app.st.opening.shares, app.st.settings.finlab_token.as_str(), app.st.settings.fugle_api_key.as_str()), (7.0, "FAKE-TOKEN", "FAKE-FUGLE"));
+    }
+
+    #[test]
+    fn both_changed_waits_for_the_user_without_a_dialog_and_choosing_the_cloud_resolves_it() {
+        let mut app = app();
+        let mine = app.st.opening.shares;
+        assert_ne!(mine, 7.0);
+        app.changed();
+        let out = outcome(&app, SyncOp::Round { auto: true }, Ok(SyncDone::Conflict(Box::new(remote(7.0, "v6")))));
+        app.finish_sync(out);
+        assert!(app.dialog.is_none(), "不在背景跳對話框");
+        assert_eq!(app.st.opening.shares, mine, "沒選之前不動這台");
+        assert_eq!(app.sync_state.dirty, Some(true), "沒解決前還是改過");
+        assert!(app.sync_status().starts_with("這台跟雲端都改過，選一份"));
+        app.open_sync_conflict();
+        let Some(Dialog::SyncConflict(r)) = app.dialog.take() else { panic!("按了「選一份」要開比對對話框") };
+        app.apply_remote(*r);
+        assert!(app.sync_conflict.is_none());
+        assert_eq!((app.st.opening.shares, app.sync_state.dirty, app.sync_state.base.as_deref()), (7.0, Some(false), Some("v6")));
+    }
+
+    #[test]
+    fn automatic_failures_stay_in_the_status_line_and_promise_a_retry() {
+        let mut app = app();
+        let out = outcome(&app, SyncOp::Round { auto: true }, Err("連不上 Firebase（連線失敗或逾時）".into()));
+        app.finish_sync(out);
+        assert!(app.dialog.is_none());
+        assert_eq!(app.sync_msg, Some((false, "自動同步失敗：連不上 Firebase（連線失敗或逾時），會再試".into())));
+        let out = outcome(&app, SyncOp::Round { auto: false }, Err("連不上 Firebase（連線失敗或逾時）".into()));
+        app.finish_sync(out);
+        assert_eq!(app.sync_msg, Some((false, "連不上 Firebase（連線失敗或逾時）".into())), "手動按的照原樣");
     }
 
     #[test]

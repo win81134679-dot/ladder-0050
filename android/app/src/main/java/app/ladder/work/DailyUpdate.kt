@@ -31,8 +31,11 @@ class DailyUpdate(
   private val sink: NotificationSink,
   private val latestTradeDate: () -> LocalDate?,
   private val clock: () -> Instant = Instant::now,
+  /** 算到價之前先跟雲端同步一輪（別台記的成交才算得進來）；同步出錯不影響通知。 */
+  private val syncFirst: () -> Unit = {},
 ) {
   fun run(attempt: Int): DailyOutcome {
+    runCatching { syncFirst() }
     val s = settings()
     if (!s.dailyUpdate || s.finlabToken.isBlank()) return DailyOutcome.Skipped
     val today = clock().atZone(IntradayQuote.TAIPEI).toLocalDate()

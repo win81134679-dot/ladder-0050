@@ -83,14 +83,23 @@ pub fn load(which: Demo) -> Result<DemoData, String> {
     }
     p.exported_at = "2026-11-27T17:02:00+08:00".into();
     let clock = NaiveDateTime::new(d("2026-11-30"), NaiveTime::from_hms_opt(13, 12, 30).expect("合法時間"));
-    let mut gui = GuiState { quota: Some(143.0), limit_size: Some(5000.0), ..GuiState::default() };
+    let gui = GuiState { quota: Some(143.0), limit_size: Some(5000.0), ..GuiState::default() };
     if which == Demo::SettingsSignedIn {
         p.settings.firebase_email = "demo.user@gmail.com".into();
         p.settings.firebase_sync = true;
-        gui.last_sync = Some("11-27 17:05（這台→雲端）".into());
     }
     let quote = Quote { price: 91.80, kind: PriceKind::Trade, source: Source::Fugle, date: d("2026-11-30"), time: NaiveTime::from_hms_opt(13, 12, 0).expect("合法時間") };
     Ok(DemoData { payload: p, bars, fetched_at: "2026-11-27T17:02:00+08:00".into(), gui, clock, quote })
+}
+
+/// 已登入的示範畫面要有「上次同步」那一行。
+pub fn sync_state(which: Demo) -> ladder_core::sync::SyncState {
+    let mut s = ladder_core::sync::SyncState::default();
+    if which == Demo::SettingsSignedIn {
+        s.last_at = Some("2026-11-27T09:05:00Z".into());
+        s.last_dir = Some(ladder_core::sync::Dir::ToCloud);
+    }
+    s
 }
 
 /// 示範模式的 exe 旁不一定有 firebase.json：給一份假的，同步區才畫得出「有設定 Google 登入」的樣子（示範模式不連網）。

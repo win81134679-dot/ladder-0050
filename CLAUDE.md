@@ -103,7 +103,7 @@ powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -DryRun      
 ```
 
 - `-Rehearse`：用已發佈的版本號也能跑整套建置與自驗，產出放 `dist\<版本>-rehearse\`、不清舊版、不能跟 `-Publish` 一起用；跑完自己刪掉那個資料夾。
-- 手錶 APK `dist\<版本>\Wear\ladder-0050-wear-<版本>.apk` 跟著 Release 上傳（不進 `update.json`，手錶不會自動更新，用無線偵錯 `adb install` 裝）。
+- 手錶 APK `dist\<版本>\Wear\ladder-0050-wear-<版本>.apk` 跟著 Release 上傳（不進 `update.json`，手錶不會自動更新，用無線偵錯 `adb install` 裝）。發完新版就自己連手錶 `adb install -r` 換上，不先問（使用者 2026-11-30「下次你直接連手錶直接替換」）；`adb mdns services` 找埠，OpenVPN 搶路由時用 `tools/lan_relay.py`。連不上（手錶無線偵錯關著）才請使用者開無線偵錯、給 IP:連線埠。
 - 四個檔：`Ladder0050-Setup-<版本>.exe`、`ladder-0050-<版本>.apk`、`update.json`、`update.sig`（規格在 `docs\同步與更新.md`〈自動更新〉，安裝檔在 `docs\安裝程式.md`）。
 - 發行私鑰 `keys\update-signing.key`（不進版本庫，遺失＝已安裝的程式再也收不到更新、外流＝誰都能推程式，見 `keys\README.txt`）。
   公鑰內建在 `update.rs` 的 `PUBLIC_KEY` 與 `UpdateChecker.kt` 的 `UpdateKeys.PUBLIC_KEY_HEX`，Rust 測試會檢查兩邊一致。不要重跑 `ladder-admin keygen`（已存在會拒絕）。

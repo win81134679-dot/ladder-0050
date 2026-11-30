@@ -75,6 +75,29 @@ fun latestExpectedClose(today: LocalDate, time: LocalTime): LocalDate {
 
 private fun isWeekday(d: LocalDate) = d.dayOfWeek != DayOfWeek.SATURDAY && d.dayOfWeek != DayOfWeek.SUNDAY
 
+private val MARKET_REFRESH: Duration = Duration.ofMinutes(15)
+
+/**
+ * Tile 多久後自己重拉一次（省電：手機推新資料時另外會叫醒它）。盤中每 15 分鐘，手機斷線時「沒有更新」才出現得了；
+ * 其他時間睡到下一個可能變成沒更新的時點（交易日 09:30、18:00），多留 1 分鐘免得剛好卡在邊界。
+ */
+fun tileRefreshAfter(now: Instant): Duration {
+  val local = now.atZone(TAIPEI)
+  val today = local.toLocalDate()
+  val t = local.toLocalTime()
+  if (isWeekday(today) && !t.isBefore(OPEN) && t.isBefore(CLOSE)) return MARKET_REFRESH
+  var d = today
+  while (true) {
+    if (isWeekday(d)) {
+      for (point in listOf(OPEN.plus(STALE_AFTER), CLOSE_EXPECTED)) {
+        val at = d.atTime(point).atZone(TAIPEI).toInstant()
+        if (at.isAfter(now)) return Duration.between(now, at).plusMinutes(1)
+      }
+    }
+    d = d.plusDays(1)
+  }
+}
+
 /** 「手機 13:12 更新」；不是今天產生的寫日期。 */
 fun updatedText(s: WatchSummary, now: Instant): String {
   val at = runCatching { Instant.parse(s.generatedAt) }.getOrNull()?.atZone(TAIPEI) ?: return STALE_FOOTER

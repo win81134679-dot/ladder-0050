@@ -73,7 +73,9 @@
 - 使用者「做android手錶版本」。規格 `docs/手錶.md`，做法沿用持股看板：手機算、經 Data Layer 推 `WatchSummary`，手錶只顯示（App、Tile、錶面小格），不連網、不登入。
 - 新模組 `:watchlink`（共用型別）、`:wear`（同 applicationId app.ladder、同一把簽章，實測兩支 APK 憑證相同）。盤中有手錶時手機背景每 15 分鐘推一次。
 - 測試：:app Debug 278／Release 209、:wear 15，0 失敗；手錶截圖 15 張（watch-*.png，看過、沒被圓角切掉）。Tile 版面、真的 Data Layer、錶面小格還沒實機跑過。
-- 發版工具一起編手錶 APK（`dist/<版本>/Wear/`、Release 第 5 個附檔、check_dist 也掃），加 `-Rehearse`。手錶這版不自動更新，用無線偵錯 adb install。還沒發版。
+- 發版工具一起編手錶 APK（`dist/<版本>/Wear/`、Release 第 5 個附檔、check_dist 也掃），加 `-Rehearse`。手錶這版不自動更新，用無線偵錯 adb install。
+- 使用者「以後自動發佈 不用我講」：發 0.2.4（含手錶 APK），GitHub 自動清掉 0.2.1。規則寫進 CLAUDE.md〈發佈〉。
+- 使用者「手錶跟手機連線 不獨自連線 主要是耗電問題」：本來就沒連網（standalone=false、沒 INTERNET）；再把 Tile 自己重拉從全天每 15 分鐘改成只有盤中，其他時間只在交易日 09:30、18:00 醒來（`tileRefreshAfter`，:wear 16 個測試）。發 0.2.5。
 
 ## 接續交接
 
@@ -82,6 +84,6 @@
    - 手機：裝 `ladder-0050-0.1.0.apk`，用 Google 登入（驗 SHA-1 與 Web 用戶端對）、到價與尾盤通知、下載資料夾備份、匯出入。
    - Windows：跑 `Ladder0050-Setup-0.1.0.exe`，用 Google 登入（開瀏覽器、127.0.0.1 回傳；注意 Bitdefender 有沒有擋）、立即同步，確認跟手機讀到同一份。
    - 兩邊都要在 App 裡填 FinLab token（或從備份匯入）。
-3. 下一版要改版號時：兩平台版本號一起改 → `tools\publish-release.ps1 -Version x.y.z -Notes release-notes\x.y.z.json`（dry-run）→ `check_dist.py` 過 → 加 `-Publish`；推送與發佈先問使用者。
+3. 下一版要改版號時：兩平台版本號一起改 → `tools\publish-release.ps1 -Version x.y.z -Notes release-notes\x.y.z.json`（dry-run）→ `check_dist.py` 過 → 加 `-Publish`；測試全綠、dry-run 過就自動發，不必問（2026-11-30 起）。
 4. 已知小事：Android `USER_NOT_FOUND` 也當 refresh 失效處理（Firebase 文件有列）；沒加 nonce。
 5. Windows 版不發系統通知（入金提醒、到價只在手機）。

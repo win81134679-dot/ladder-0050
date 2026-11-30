@@ -73,4 +73,12 @@ class FreshnessTest {
     val v = viewOf(listOf(WatchCodec.encode(new), WatchCodec.encode(old)), taipei("2026-11-27T13:20:00")) as WatchView.Ready
     assertEquals("新", v.summary.closeText)
   }
+
+  @Test fun `Tile 盤中每 15 分鐘重拉，其他時間睡到下一個可能變成沒更新的時點`() {
+    assertEquals(java.time.Duration.ofMinutes(15), tileRefreshAfter(taipei("2026-12-01T10:00:00")))
+    assertEquals(java.time.Duration.ofMinutes(15), tileRefreshAfter(taipei("2026-12-01T09:00:00")))
+    assertEquals(java.time.Duration.ofMinutes(91), tileRefreshAfter(taipei("2026-12-01T08:00:00")))
+    assertEquals(java.time.Duration.ofMinutes(241), tileRefreshAfter(taipei("2026-12-01T14:00:00")))
+    assertEquals(java.time.Duration.ofMinutes(62 * 60 + 31), tileRefreshAfter(taipei("2026-12-04T19:00:00")))
+  }
 }

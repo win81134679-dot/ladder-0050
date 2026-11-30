@@ -27,11 +27,12 @@ import androidx.wear.tiles.RequestBuilders.TileRequest
 import androidx.wear.tiles.TileBuilders.Tile
 import androidx.wear.tiles.tile
 import app.ladder.watchlink.Tone
-import kotlin.time.Duration.Companion.minutes
+import java.time.Instant
+import kotlin.time.toKotlinDuration
 
 /**
- * 持股環＋加碼／減碼兩行。手機推新資料時由 [requestSurfaceUpdates] 叫來重畫；另外每 15 分鐘自己重拉一次，
- * 「手機沒有更新」的提醒才會在手機斷線時出現。點 Tile 開手錶 App。
+ * 持股環＋加碼／減碼兩行。手機推新資料時由 [requestSurfaceUpdates] 叫來重畫；另外照 [tileRefreshAfter] 自己重拉
+ * （盤中 15 分鐘，其他時間只在可能變成「手機沒有更新」的時點），手機斷線時提醒才出現得了。點 Tile 開手錶 App。
  */
 class LadderTileService : Material3TileService() {
   override suspend fun MaterialScope.tileResponse(requestParams: TileRequest): Tile {
@@ -41,7 +42,7 @@ class LadderTileService : Material3TileService() {
       WatchView.NeedsUpdate -> message(TOO_NEW_MESSAGE, openApp)
       is WatchView.Ready -> holdings(tileModel(v), openApp)
     }
-    return tile(timeline = Timeline.fromLayoutElement(layout), freshness = 15.minutes)
+    return tile(timeline = Timeline.fromLayoutElement(layout), freshness = tileRefreshAfter(Instant.now()).toKotlinDuration())
   }
 }
 

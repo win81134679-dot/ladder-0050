@@ -94,6 +94,9 @@
 - 不放 AppData／Temp 是顧慮這台 Bitdefender 對「執行剛落地在那裡的 exe」的行為偵測；放「下載」會不會被擋**沒驗過**。
 - **還沒在真機驗的**：叫起安裝檔 → UAC → 靜默安裝 → 程式自己開回來（以前被下載失敗擋在前面，從沒走到）。0.2.12 以前的安裝版自己更新不了，
   使用者這次手動裝 0.2.13；下一版發佈時請他按「下載並安裝」驗這段。有新版時設定頁的兩顆按鈕沒有 demo 可截圖，沒目視過。
+- 測試：Rust 204 個、Android Debug 282／Release 212、手錶 16，0 失敗；dry-run 與 `check_dist.py` 過。已發佈 v0.2.13（versionCode 15，`-Publish -SkipBuild`：
+  上傳的就是 dry-run 編的那份，GitHub 的 digest 與本機安裝檔 SHA-256 相同；從 GitHub 抓回 `update.json`／`.sig` 用內建公鑰驗過）。GitHub 自動清掉 v0.2.10。
+- 手錶沒換成 0.2.13：`adb mdns services` 找不到（無線偵錯沒開）。這版手錶程式沒變、只有版號，不急。
 
 ## 接續交接
 

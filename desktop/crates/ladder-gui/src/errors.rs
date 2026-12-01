@@ -56,6 +56,7 @@ pub const NO_PUBLIC_KEY: &str = "這是開發版，沒有自動更新";
 pub fn update(e: &UpdateError) -> String {
     match e {
         UpdateError::NoPublicKey => NO_PUBLIC_KEY.into(),
+        UpdateError::Io(e) => format!("安裝檔存不了或開不了（{e}）：按「到下載頁」自己下載安裝"),
         other => other.to_string(),
     }
 }
@@ -79,5 +80,6 @@ mod tests {
         assert_eq!(sync(&SyncError::SignedOut("TOKEN_EXPIRED".into())), "請重新用 Google 登入");
         assert_eq!(sync(&SyncError::Google(OAuthError::Cancelled)), SIGN_IN_CANCELLED);
         assert_eq!(update(&UpdateError::NoPublicKey), "這是開發版，沒有自動更新");
+        assert_eq!(update(&UpdateError::Io("存取被拒。 (os error 5)".into())), "安裝檔存不了或開不了（存取被拒。 (os error 5)）：按「到下載頁」自己下載安裝");
     }
 }

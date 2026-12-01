@@ -18,6 +18,10 @@ pub const REPO: &str = "win81134679-dot/ladder-0050";
 pub const MANIFEST_NAME: &str = "update.json";
 pub const SIGNATURE_NAME: &str = "update.sig";
 pub const PRODUCT: &str = "ladder-0050";
+/// 使用者「下載」底下放更新安裝檔的資料夾（跟自動備份的 `文件\0050加減碼` 同名）。
+pub const DOWNLOAD_FOLDER: &str = "0050加減碼";
+/// 安裝檔檔名的開頭（`installer\ladder.iss` 的 `OutputBaseFilename`）。
+const INSTALLER_PREFIX: &str = "Ladder0050-Setup-";
 /// 發行公鑰（X‖Y），私鑰是專案根的 `keys\update-signing.key`（`ladder-admin keygen` 2026-11-30 產生）。
 /// Android `UpdateKeys.PUBLIC_KEY_HEX` 是同一把；全 0 的公鑰一律回 [`UpdateError::NoPublicKey`]。
 pub const PUBLIC_KEY: PublicKey = [
@@ -238,7 +242,7 @@ pub fn check(api: &str, public: &PublicKey, current_version: &str) -> Result<Ava
     Ok(Available { manifest, installer_url: inst.browser_download_url.clone(), newer })
 }
 
-/// 下載到 `dir`（平常是程式資料夾的 `updates\`）。先寫 `.part`，大小與 SHA-256 都對才改名。
+/// 下載到 `dir`（平常是 [`download_dir`]）。先寫 `.part`，大小與 SHA-256 都對才改名。
 pub fn download(available: &Available, dir: &Path, cancel: &AtomicBool, progress: &mut dyn FnMut(u64, u64)) -> Result<PathBuf, UpdateError> {
     let info = &available.manifest.windows;
     if !available.newer {
@@ -285,13 +289,14 @@ pub fn download(available: &Available, dir: &Path, cancel: &AtomicBool, progress
     Ok(final_path)
 }
 
-/// 下載資料夾只留這一版的安裝檔。
+/// 下載資料夾只留這一版的安裝檔。資料夾在使用者的「下載」底下，只刪自己的（`Ladder0050-Setup-*.exe` 與它的 `.part`）。
 fn remove_others(dir: &Path, keep: &str) {
+    let ours = |n: &str| n.starts_with(INSTALLER_PREFIX) && safe_installer_name(n.strip_suffix(".part").unwrap_or(n));
     let Ok(entries) = std::fs::read_dir(dir) else { return };
     for e in entries.flatten() {
         let name = e.file_name();
         let is_file = e.file_type().is_ok_and(|t| t.is_file());
-        if is_file && name.to_str().is_some_and(|n| n != keep && (safe_installer_name(n) || n.ends_with(".part"))) {
+        if is_file && name.to_str().is_some_and(|n| n != keep && ours(n)) {
             let _ = std::fs::remove_file(e.path());
         }
     }
@@ -353,13 +358,22 @@ fn shell_open(file: &Path, args: &str) -> Result<(), String> {
     if r as isize > 32 { Ok(()) } else { Err(format!("ShellExecute 失敗（{}）", r as isize)) }
 }
 
-/// 自動更新的下載資料夾：只在程式裝在 Program Files 底下時給（那裡只有系統管理員寫得進去）；
+/// 自動更新的下載資料夾：使用者自己的 `下載\0050加減碼`。只有裝在 Program Files 底下的安裝版才給；
 /// 開發版或被複製到別處時回 `None`，前端改成開下載頁。
-pub fn self_install_dir() -> Option<PathBuf> {
+pub fn download_dir() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
-    let dir = real_dir(exe.parent()?)?;
-    let pf = std::fs::canonicalize(std::env::var_os("ProgramFiles")?).ok()?;
-    normalize(&dir).starts_with(&format!("{}\\", normalize(&pf))).then(|| dir.join("updates"))
+    download_dir_for(exe.parent()?, Path::new(&std::env::var_os("ProgramFiles")?), Path::new(&std::env::var_os("USERPROFILE")?))
+}
+
+/// [`download_dir`] 的規則，路徑由呼叫端給。
+///
+/// 程式以一般權限執行（安裝檔 `[Run]` 的 `runasoriginaluser`），寫不進 Program Files：0.2.12 以前下載到程式資料夾的
+/// `updates\`，實機按「下載並安裝」回「存取被拒」。放使用者自己的資料夾就夠：安裝檔執行前由 [`launch_installer`]
+/// 開著檔重驗大小與 SHA-256，換不掉。不放 AppData／Temp：防毒對「執行剛落地在那裡的 exe」特別敏感。
+pub fn download_dir_for(exe_dir: &Path, program_files: &Path, profile: &Path) -> Option<PathBuf> {
+    let dir = real_dir(exe_dir)?;
+    let pf = std::fs::canonicalize(program_files).ok()?;
+    normalize(&dir).starts_with(&format!("{}\\", normalize(&pf))).then(|| profile.join("Downloads").join(DOWNLOAD_FOLDER))
 }
 
 /// 上次檢查的結果，自動檢查 24 小時最多一次。

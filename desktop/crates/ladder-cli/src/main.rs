@@ -429,7 +429,7 @@ fn update_check() -> Res {
     let a = r.map_err(|e| e.to_string())?;
     if a.newer {
         println!("有新版 {}（目前 {}）：{}", a.manifest.version, env!("CARGO_PKG_VERSION"), a.manifest.notes_for("zh-TW").unwrap_or(""));
-        match update::self_install_dir() {
+        match update::download_dir() {
             Some(dir) => println!("可以自動下載安裝到 {}", dir.display()),
             None => println!("這份程式不是裝在 Program Files，請到下載頁更新：{}", update::releases_page()),
         }

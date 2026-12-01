@@ -198,3 +198,46 @@ fn redirect_to_a_host_off_the_list_is_not_followed() {
     r.server.put("/dl/update.json", Resp { status: 302, headers: vec![("Location".into(), "https://evil.example/update.json".into())], body: vec![] });
     assert!(matches!(update::check(&api(&r), &r.public, "0.2.0"), Err(UpdateError::Network(e)) if e.contains("evil.example")));
 }
+
+/// 下載資料夾在使用者的「下載」底下，看得到也可能放了別的東西：只清自己的舊安裝檔。
+#[test]
+fn cleanup_only_removes_our_own_installers() {
+    let r = publish("v0.3.0", "0.3.0");
+    let a = update::check(&api(&r), &r.public, "0.2.0").unwrap();
+    let dir = common::tempdir();
+    let (ours, theirs) = (["Ladder0050-Setup-0.2.5.exe", "Ladder0050-Setup-0.2.9.exe.part"], ["other-tool.exe", "movie.part", "backup.json"]);
+    for name in ours.iter().chain(&theirs) {
+        std::fs::write(dir.path().join(name), b"x").unwrap();
+    }
+    update::download(&a, dir.path(), &AtomicBool::new(false), &mut |_, _| {}).unwrap();
+    for name in theirs {
+        assert!(dir.path().join(name).exists(), "{name} 不是我們的檔，不能刪");
+    }
+    for name in ours {
+        assert!(!dir.path().join(name).exists(), "{name} 是舊的安裝檔，要清掉");
+    }
+}
+
+/// 0.2.6 實機：安裝版以一般權限執行，卻把安裝檔下載到 `Program Files\Ladder0050\updates`（只有系統管理員寫得進去），
+/// 按「下載並安裝」回「存取被拒。 (os error 5)」。下載位置要在使用者自己的資料夾。
+#[test]
+fn installed_copy_downloads_to_the_users_own_folder_not_program_files() {
+    let root = common::tempdir();
+    let pf = root.path().join("Program Files");
+    let app = pf.join("Ladder0050");
+    let profile = root.path().join("Users").join("me");
+    let copied = profile.join("Desktop").join("portable");
+    for d in [&app, &copied] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    let dir = update::download_dir_for(&app, &pf, &profile).expect("安裝版要有下載位置");
+    assert!(dir.starts_with(&profile), "{} 要在使用者自己的資料夾底下", dir.display());
+    assert!(!dir.starts_with(&pf), "{} 不能在 Program Files 底下（一般權限寫不進去）", dir.display());
+    assert_eq!(update::download_dir_for(&copied, &pf, &profile), None, "不是裝在 Program Files 的（開發版、被複製走的）不自己更新");
+
+    let r = publish("v0.3.0", "0.3.0");
+    let a = update::check(&api(&r), &r.public, "0.2.0").unwrap();
+    let path = update::download(&a, &dir, &AtomicBool::new(false), &mut |_, _| {}).unwrap();
+    assert_eq!(path, dir.join("Ladder0050-Setup-0.3.0.exe"));
+    assert_eq!(std::fs::read(&path).unwrap(), r.installer);
+}

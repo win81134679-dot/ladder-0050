@@ -873,7 +873,7 @@ impl App {
     }
 
     pub fn install_update(&mut self) {
-        let (Some(Ok(available)), Some(dir)) = (self.update.clone(), update::self_install_dir()) else { return };
+        let (Some(Ok(available)), Some(dir)) = (self.update.clone(), update::download_dir()) else { return };
         if self.update_task.is_some() {
             return;
         }

@@ -125,6 +125,7 @@ powershell -ExecutionPolicy Bypass -File tools\build-installer.ps1 -DryRun      
 - 加碼價／減碼價顯示時對齊 ETF 檔位（`Tick`／`tick_floor`／`tick_ceil`），到價判斷用原始門檻；兩者等價是因為收盤價必在檔位上。
 - 到價那天 `NextStep.afterDue` 是「照建議成交後」的下一步；首頁卡片、盤中距離、尾盤預警都用 `afterDue ?: step`。
 - 會進安裝檔的 Rust 程式（ladder-gui、ladder-cli、ladder-core 的非測試碼）不要用 `env!("CARGO_MANIFEST_DIR")` 組路徑：字串原樣編進 exe，`--remap-path-prefix` 換不掉，`build-installer.ps1 -Release` 會擋下（`demo.rs` 2026-11-30 踩過，改成從 exe 往上找）。
+- Windows 安裝版以一般權限執行（`[Run]` 的 `runasoriginaluser`），寫不進 `C:\Program Files\Ladder0050\`：程式要寫的檔一律放使用者的資料夾。自動更新原本照淨機 Sweep（它以系統管理員執行）下載到 `{app}\updates`，實機回「存取被拒」（0.2.13 改到 `下載\0050加減碼`）；從 Sweep 搬做法先對這一點。
 - release 開 R8：serializer 類別會被改名，查 APK 時找序列化名稱字串（`app.ladder.BackupPayload`、`exportedAt`），不要找 `$$serializer`。
 - 參考價預設是策略的（從模擬起始日回放的 `simulate().refPrice`），帳戶只決定股數；帳戶沒填時首頁是「今天進場」試算，不是 2008 起的模擬帳戶。理由在 `docs\畫面.md`〈訊號從 2008 起算，資金從今天起算〉。
 

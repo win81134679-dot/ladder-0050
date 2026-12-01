@@ -1,6 +1,7 @@
 ﻿; 0050 加減碼 Windows 安裝程式（Inno Setup 6）
 ; 由 tools\build-installer.ps1 編譯（ISCC /DAppVersion=x.y.z …）。只編譯，安裝由使用者自己雙擊。
-; 裝到 Program Files（系統管理員安裝）：程式只在裝在那裡時才自己下載並執行更新（update.rs 的 self_install_dir）。
+; 裝到 Program Files（系統管理員安裝）：程式只在裝在那裡時才自己下載並執行更新（update.rs 的 download_dir）。
+; 程式以一般權限執行，寫不進 {app}：更新安裝檔下載到使用者的 下載\0050加減碼（docs\安裝程式.md）。
 ; 不建開機自動啟動、排程、右鍵選單、防火牆規則：程式開著時才排每日更新，不需要常駐。
 
 #define AppName "0050 加減碼"
@@ -80,5 +81,5 @@ Filename: "{app}\{#ExeName}"; Description: "立即啟動 {#AppName}"; Flags: now
 Filename: "{app}\{#ExeName}"; Flags: nowait runasoriginaluser; Check: WizardSilent
 
 [UninstallDelete]
-; 自動更新下載的安裝檔
+; 0.2.12 以前的下載位置：只有以系統管理員開過程式才寫得進去，有就清掉
 Type: filesandordirs; Name: "{app}\updates"

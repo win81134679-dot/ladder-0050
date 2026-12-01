@@ -391,9 +391,12 @@ fn updates(app: &mut App, ui: &mut Ui, p: &Palette) {
                 wrap(ui, text(n, 13.5, p.on_surface_variant));
             }
             ui.horizontal(|ui| {
-                if update::self_install_dir().is_some() {
+                let installed = update::download_dir().is_some();
+                if installed {
                     install = widgets::button(ui, ButtonKind::Filled, Some(Icon::Download), "下載並安裝", !app.updating()).clicked();
-                } else if widgets::button(ui, ButtonKind::Filled, None, "到下載頁", true).clicked() {
+                }
+                // 下載頁一律給：自動安裝失敗（寫不進資料夾、被防毒擋）時還有路可走。0.2.12 以前只有「下載並安裝」，失敗就卡住。
+                if widgets::button(ui, if installed { ButtonKind::Text } else { ButtonKind::Filled }, None, "到下載頁", true).clicked() {
                     ui.ctx().open_url(egui::OpenUrl::new_tab(update::releases_page()));
                 }
             });
